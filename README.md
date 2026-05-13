@@ -1,4 +1,4 @@
-# MVP Petshop API (Java + MongoDB)
+# CadastroPetShop
 
 MVP de backend para sistema de cadastro e atendimento de petshop, seguindo os requisitos principais:
 - cadastro de clientes;
@@ -14,6 +14,7 @@ MVP de backend para sistema de cadastro e atendimento de petshop, seguindo os re
 - Spring Data MongoDB
 - Spring Security (Basic Auth)
 - MongoDB (Docker)
+- React + TypeScript (frontend em `frontend/`)
 
 ## Como subir o banco
 
@@ -21,7 +22,7 @@ MVP de backend para sistema de cadastro e atendimento de petshop, seguindo os re
 docker compose up -d
 ```
 
-MongoDB ficara em `localhost:27017` com:
+MongoDB ficara em `localhost:27018` com:
 - usuario: `admin`
 - senha: `admin`
 - database: `petshop`
@@ -30,6 +31,14 @@ MongoDB ficara em `localhost:27017` com:
 
 ```bash
 ./mvnw spring-boot:run
+```
+
+## Como rodar o frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
 ```
 
 ## Autenticacao
@@ -48,6 +57,7 @@ curl -u atendente:petshop123 http://localhost:8080/api/clientes
 
 - `POST /api/clientes`
 - `GET /api/clientes`
+- `DELETE /api/clientes/{id}`
 - `POST /api/pets`
 - `GET /api/pets`
 - `POST /api/servicos`
