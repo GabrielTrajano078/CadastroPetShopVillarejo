@@ -1,0 +1,6 @@
+body {
+  margin: 0;
+  font-family: Nunito, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: linear-gradient(180deg, var(--brand-pink-soft, #fff5fb) 0%, #f8fafc 28%);
+  color: #111827;
+}
