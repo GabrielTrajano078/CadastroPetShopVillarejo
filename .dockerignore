@@ -1,0 +1,12 @@
+target/
+frontend/
+.git/
+.github/
+.idea/
+*.iml
+.env
+.env.*
+!/.env.example
+README.md
+docker-compose.yml
+Dockerfile

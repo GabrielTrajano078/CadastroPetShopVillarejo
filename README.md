@@ -6,34 +6,70 @@ MVP de backend para sistema de cadastro e atendimento de petshop, seguindo os re
 - cadastro de servicos;
 - agendamento de servicos;
 - registro de atendimentos e consulta de historico por pet;
-- autenticacao de usuario.
+- autenticacao de usuario com JWT.
 
 ## Stack
 - Java 17
 - Spring Boot
 - Spring Data MongoDB
-- Spring Security (Basic Auth)
+- Spring Security (JWT)
 - MongoDB (Docker)
 - React + TypeScript (frontend em `frontend/`)
 
-## Como subir o banco
+## Variaveis de ambiente
+
+Copie o exemplo e ajuste conforme o ambiente:
 
 ```bash
-docker compose up -d
+cp .env.example .env
 ```
 
-MongoDB ficara em `localhost:27018` com:
-- usuario: `admin`
-- senha: `admin`
-- database: `petshop`
+| Variavel | Descricao |
+|----------|-----------|
+| `MONGODB_URI` | URI de conexao com o MongoDB |
+| `JWT_SECRET` | Segredo para assinar tokens JWT |
+| `JWT_EXPIRATION_MS` | Validade do token em milissegundos (padrao: 24h) |
+| `VITE_API_URL` | URL base da API no build do frontend (vazio = proxy `/api` no mesmo host) |
 
-## Como rodar a API
+## Subir a stack completa (Docker)
+
+MongoDB, API e frontend:
 
 ```bash
+docker compose up -d --build
+```
+
+Servicos expostos:
+- Frontend: http://localhost:5173
+- API: http://localhost:8080
+- MongoDB: `localhost:27018` (usuario `admin`, senha `admin`, database `petshop`)
+- Swagger UI: http://localhost:8080/swagger-ui.html
+
+Parar os containers:
+
+```bash
+docker compose down
+```
+
+## Desenvolvimento local
+
+### Apenas o banco
+
+```bash
+docker compose up -d mongodb
+```
+
+MongoDB em `localhost:27018` com credenciais acima.
+
+### API
+
+```bash
+export MONGODB_URI="mongodb://admin:admin@localhost:27018/petshop?authSource=admin"
+export JWT_SECRET="dev-secret"
 ./mvnw spring-boot:run
 ```
 
-## Como rodar o frontend
+### Frontend
 
 ```bash
 cd frontend
@@ -41,20 +77,49 @@ npm install
 npm run dev
 ```
 
-## Autenticacao
+O Vite encaminha `/api/*` para `http://127.0.0.1:8080` (mesma origem, sem CORS no dev).
 
-Foi configurado um usuario padrao:
-- usuario: `atendente`
-- senha: `petshop123`
+## Autenticacao (JWT)
 
-Exemplo de chamada:
+Registre um usuario e faca login para obter um token Bearer.
+
+### Registrar
 
 ```bash
-curl -u atendente:petshop123 http://localhost:8080/api/clientes
+curl -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"username":"atendente","password":"petshop123"}'
 ```
+
+### Login
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"atendente","password":"petshop123"}'
+```
+
+Resposta esperada (exemplo):
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+### Chamadas autenticadas
+
+```bash
+curl http://localhost:8080/api/clientes \
+  -H "Authorization: Bearer SEU_TOKEN_JWT"
+```
+
+No frontend, use a tela de login/cadastro; com `VITE_API_URL` vazio, as requisicoes vao para `/api` (proxy do Vite ou nginx no Docker).
 
 ## Endpoints principais
 
+- `POST /api/auth/register`
+- `POST /api/auth/login`
 - `POST /api/clientes`
 - `GET /api/clientes`
 - `DELETE /api/clientes/{id}`
@@ -66,6 +131,8 @@ curl -u atendente:petshop123 http://localhost:8080/api/clientes
 - `GET /api/agendamentos`
 - `POST /api/atendimentos`
 - `GET /api/pets/{petId}/historico`
+
+Documentacao interativa: http://localhost:8080/swagger-ui.html
 
 ## Exemplo de payloads
 
@@ -116,3 +183,7 @@ curl -u atendente:petshop123 http://localhost:8080/api/clientes
   "observacao": "Pet tranquilo durante o banho"
 }
 ```
+
+## CI
+
+Em cada push, o workflow em `.github/workflows/ci.yml` executa `./mvnw test` e `npm ci && npm run build` no frontend.

@@ -12,5 +12,31 @@ services:
     volumes:
       - mongo_data:/data/db
 
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: petshop-backend
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://admin:admin@mongodb:27017/petshop?authSource=admin}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: petshop-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:5173"
+
 volumes:
   mongo_data:

@@ -1,30 +1,18 @@
 package com.petshop.mvp.model;
 
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "pets")
-public class Pet {
+public class Pet extends AuditableDocument {
 
     @Id
     private String id;
 
-    @NotBlank(message = "Nome do pet e obrigatorio")
     private String nome;
-
-    @NotBlank(message = "Especie e obrigatoria")
     private String especie;
-
-    @NotBlank(message = "Raca e obrigatoria")
     private String raca;
-
-    @Min(value = 0, message = "Idade nao pode ser negativa")
     private int idade;
-
-    @NotNull(message = "Cliente responsavel e obrigatorio")
     private String clienteId;
 
     public String getId() {

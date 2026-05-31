@@ -1,0 +1,83 @@
+export type Role = 'ADMIN' | 'ATENDENTE'
+
+export type Cliente = {
+  id: string
+  nome: string
+  cpf: string
+  telefone: string
+  endereco: string
+}
+
+export type Pet = {
+  id: string
+  nome: string
+  especie: string
+  raca: string
+  idade: number
+  clienteId: string
+}
+
+export type Servico = {
+  id: string
+  nome: string
+  descricao: string
+  preco: number
+}
+
+export type StatusAgendamentoValor = 'AGENDADO' | 'EM_ANDAMENTO' | 'CONCLUIDO' | 'CANCELADO'
+
+export type Agendamento = {
+  id: string
+  petId: string
+  servicoId: string
+  dataHora: string
+  status: StatusAgendamentoValor
+}
+
+export type Atendimento = {
+  id: string
+  petId: string
+  servicoId: string
+  observacao: string
+  realizadoEm: string
+}
+
+export type AuthResponse = {
+  token: string
+  username: string
+  role: Role
+}
+
+export type Aba = 'dashboard' | 'clientes' | 'pets' | 'servicos' | 'agendamentos' | 'historico'
+
+export const ABA_LABELS: Record<Aba, string> = {
+  dashboard: 'Dashboard',
+  clientes: 'Clientes',
+  pets: 'Pets',
+  servicos: 'Serviços',
+  agendamentos: 'Agenda',
+  historico: 'Histórico',
+}
+
+export const STATUS_AGENDAMENTO = [
+  { value: 'AGENDADO' as const, label: 'Agendado' },
+  { value: 'EM_ANDAMENTO' as const, label: 'Em andamento' },
+  { value: 'CONCLUIDO' as const, label: 'Concluído' },
+  { value: 'CANCELADO' as const, label: 'Cancelado' },
+]
+
+export type EdicaoSucessoTipo = 'cliente' | 'pet' | 'servico'
+
+export const EDICAO_SUCESSO_MENSAGEM: Record<EdicaoSucessoTipo, string> = {
+  cliente: 'Os dados do cliente foram atualizados com sucesso.',
+  pet: 'Os dados do pet foram atualizados com sucesso.',
+  servico: 'Os dados do serviço foram atualizados com sucesso.',
+}
+
+export function normalizarBusca(texto: string): string {
+  return texto.trim().toLowerCase()
+}
+
+export function correspondeBusca(texto: string, termo: string): boolean {
+  return texto.toLowerCase().includes(termo)
+}
