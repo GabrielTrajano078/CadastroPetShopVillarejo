@@ -37,6 +37,12 @@ export function dateKey(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
+export function splitDateTime(dataHora: string): { data: string; hora: string } {
+  const parsed = parseAgendamentoDate(dataHora)
+  const hora = `${String(parsed.getHours()).padStart(2, '0')}:${String(parsed.getMinutes()).padStart(2, '0')}`
+  return { data: dateKey(parsed), hora }
+}
+
 export function parseAgendamentoDate(dataHora: string): Date {
   return new Date(dataHora)
 }

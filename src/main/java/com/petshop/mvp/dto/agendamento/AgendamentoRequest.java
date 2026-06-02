@@ -2,7 +2,6 @@ package com.petshop.mvp.dto.agendamento;
 
 import com.petshop.mvp.model.Agendamento;
 import com.petshop.mvp.model.StatusAgendamento;
-import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 
@@ -15,10 +14,10 @@ public class AgendamentoRequest {
     private String servicoId;
 
     @NotNull(message = "Data e horario sao obrigatorios")
-    @Future(message = "Agendamento deve ser no futuro")
     private LocalDateTime dataHora;
 
     private StatusAgendamento status;
+    private String profissional;
 
     public String getPetId() {
         return petId;
@@ -52,12 +51,21 @@ public class AgendamentoRequest {
         this.status = status;
     }
 
+    public String getProfissional() {
+        return profissional;
+    }
+
+    public void setProfissional(String profissional) {
+        this.profissional = profissional;
+    }
+
     public Agendamento toEntity() {
         Agendamento agendamento = new Agendamento();
         agendamento.setPetId(petId);
         agendamento.setServicoId(servicoId);
         agendamento.setDataHora(dataHora);
         agendamento.setStatus(status != null ? status : StatusAgendamento.AGENDADO);
+        agendamento.setProfissional(profissional);
         return agendamento;
     }
 }

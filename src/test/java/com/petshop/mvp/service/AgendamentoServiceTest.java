@@ -48,6 +48,7 @@ class AgendamentoServiceTest {
         request.setPetId("pet-1");
         request.setServicoId("servico-1");
         request.setDataHora(LocalDateTime.now().plusDays(1));
+        request.setProfissional("Ana");
     }
 
     @Test
@@ -65,7 +66,27 @@ class AgendamentoServiceTest {
 
         BusinessException ex = assertThrows(BusinessException.class, () -> agendamentoService.criar(request));
 
-        assertEquals("Horario indisponivel, escolha outro horario", ex.getMessage());
+        assertEquals("Horario indisponivel para este pet, escolha outro horario", ex.getMessage());
+        verify(agendamentoRepository, never()).save(any());
+    }
+
+    @Test
+    void deveRejeitarConflitoDeHorarioParaMesmoProfissional() {
+        Pet pet = new Pet();
+        pet.setId("pet-1");
+        Servico servico = new Servico();
+        servico.setId("servico-1");
+        servico.setAtivo(true);
+        servico.setPreco(BigDecimal.TEN);
+
+        when(petService.buscarPorId("pet-1")).thenReturn(pet);
+        when(servicoService.buscarPorId("servico-1")).thenReturn(servico);
+        when(agendamentoRepository.existsByPetIdAndDataHora("pet-1", request.getDataHora())).thenReturn(false);
+        when(agendamentoRepository.existsByProfissionalAndDataHora("Ana", request.getDataHora())).thenReturn(true);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> agendamentoService.criar(request));
+
+        assertEquals("Profissional indisponivel neste horario", ex.getMessage());
         verify(agendamentoRepository, never()).save(any());
     }
 }

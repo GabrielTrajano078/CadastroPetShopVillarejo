@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { apiRequest, fetchAllPages } from '../api/client'
+import { apiRequest } from '../api/client'
 import { CampoBusca } from '../components/ui/CampoBusca'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { EmptyState } from '../components/ui/EmptyState'
 import { IconeEditar } from '../components/ui/IconeEditar'
 import { LoadingButton } from '../components/ui/LoadingButton'
 import { Modal } from '../components/ui/Modal'
+import { PaginatedList } from '../components/ui/PaginatedList'
+import { Skeleton } from '../components/ui/Skeleton'
 import { SuccessDialog } from '../components/ui/SuccessDialog'
+import { isAdmin, useAuth } from '../context/AuthContext'
 import { useFlash } from '../context/FlashContext'
+import { useRefresh } from '../context/RefreshContext'
+import { useDebouncedValue, usePagedResource } from '../hooks/usePagedResource'
 import {
   EDICAO_SUCESSO_MENSAGEM,
-  correspondeBusca,
-  normalizarBusca,
   type Cliente,
   type EdicaoSucessoTipo,
   type Pet,
@@ -19,65 +23,58 @@ import {
 
 type ConfirmState = { id: string; nome: string } | null
 
-export function PetsPage() {
+type PetsPageProps = {
+  onAbrirFicha?: (petId: string) => void
+}
+
+export function PetsPage({ onAbrirFicha }: PetsPageProps) {
+  const { role } = useAuth()
   const { setMensagem, setErro } = useFlash()
-  const [clientes, setClientes] = useState<Cliente[]>([])
-  const [pets, setPets] = useState<Pet[]>([])
+  const { version, refreshAll } = useRefresh()
+  const { items: clientes } = usePagedResource<Cliente>('/clientes', 200, [version])
   const [buscaPets, setBuscaPets] = useState('')
-  const [petForm, setPetForm] = useState({ nome: '', especie: '', raca: '', idade: 1, clienteId: '' })
+  const buscaDebounced = useDebouncedValue(buscaPets)
+  const {
+    items: pets,
+    page,
+    setPage,
+    totalPages,
+    totalElements,
+    carregando,
+    recarregar,
+  } = usePagedResource<Pet>('/pets', 10, [version, buscaDebounced], buscaDebounced)
+  const [petForm, setPetForm] = useState({
+    nome: '',
+    especie: '',
+    raca: '',
+    idade: 1,
+    clienteId: '',
+    fotoUrl: '',
+  })
   const [petEditandoId, setPetEditandoId] = useState<string | null>(null)
-  const [petEditForm, setPetEditForm] = useState({ nome: '', especie: '', raca: '', idade: 1, clienteId: '' })
+  const [petEditForm, setPetEditForm] = useState({
+    nome: '',
+    especie: '',
+    raca: '',
+    idade: 1,
+    clienteId: '',
+    fotoUrl: '',
+  })
   const [edicaoSucessoTipo, setEdicaoSucessoTipo] = useState<EdicaoSucessoTipo | null>(null)
   const [confirmExcluir, setConfirmExcluir] = useState<ConfirmState>(null)
   const [salvando, setSalvando] = useState(false)
-  const [carregando, setCarregando] = useState(true)
 
   useEffect(() => {
-    let ativo = true
-    async function carregar() {
-      try {
-        const [clientesData, petsData] = await Promise.all([
-          fetchAllPages<Cliente>('/clientes'),
-          fetchAllPages<Pet>('/pets'),
-        ])
-        if (ativo) {
-          setClientes(clientesData)
-          setPets(petsData)
-        }
-      } catch (requestError) {
-        if (ativo) setErro(requestError instanceof Error ? requestError.message : 'Erro ao carregar pets.')
-      } finally {
-        if (ativo) setCarregando(false)
-      }
-    }
-    void carregar()
-    return () => {
-      ativo = false
-    }
-  }, [setErro])
+    void recarregar()
+  }, [version, recarregar])
 
   function nomeCliente(clienteId: string): string {
     return clientes.find((c) => c.id === clienteId)?.nome ?? clienteId
   }
 
-  const petsFiltrados = useMemo(() => {
-    const termo = normalizarBusca(buscaPets)
-    if (!termo) return pets
-    return pets.filter((pet) => {
-      const tutor = nomeCliente(pet.clienteId)
-      return (
-        correspondeBusca(pet.nome, termo) ||
-        correspondeBusca(pet.especie, termo) ||
-        correspondeBusca(pet.raca, termo) ||
-        correspondeBusca(tutor, termo) ||
-        correspondeBusca(String(pet.idade), termo)
-      )
-    })
-  }, [pets, buscaPets, clientes])
-
   function fecharModalEdicaoPet() {
     setPetEditandoId(null)
-    setPetEditForm({ nome: '', especie: '', raca: '', idade: 1, clienteId: '' })
+    setPetEditForm({ nome: '', especie: '', raca: '', idade: 1, clienteId: '', fotoUrl: '' })
   }
 
   function iniciarEdicaoPet(pet: Pet) {
@@ -90,6 +87,7 @@ export function PetsPage() {
       raca: pet.raca,
       idade: pet.idade,
       clienteId: pet.clienteId,
+      fotoUrl: pet.fotoUrl ?? '',
     })
   }
 
@@ -98,13 +96,14 @@ export function PetsPage() {
     setErro('')
     setSalvando(true)
     try {
-      const novo = await apiRequest<Pet>('/pets', {
+      await apiRequest<Pet>('/pets', {
         method: 'POST',
         body: JSON.stringify({ ...petForm, idade: Number(petForm.idade) }),
       })
-      setPets((prev) => [...prev, novo])
-      setPetForm({ nome: '', especie: '', raca: '', idade: 1, clienteId: '' })
+      setPetForm({ nome: '', especie: '', raca: '', idade: 1, clienteId: '', fotoUrl: '' })
       setMensagem('Pet cadastrado com sucesso.')
+      refreshAll()
+      void recarregar()
     } catch (requestError) {
       setErro(requestError instanceof Error ? requestError.message : 'Erro ao cadastrar pet.')
     } finally {
@@ -118,13 +117,14 @@ export function PetsPage() {
     setErro('')
     setSalvando(true)
     try {
-      const atualizado = await apiRequest<Pet>(`/pets/${encodeURIComponent(petEditandoId)}`, {
+      await apiRequest<Pet>(`/pets/${encodeURIComponent(petEditandoId)}`, {
         method: 'PUT',
         body: JSON.stringify({ ...petEditForm, idade: Number(petEditForm.idade) }),
       })
-      setPets((prev) => prev.map((p) => (p.id === petEditandoId ? atualizado : p)))
       fecharModalEdicaoPet()
       setEdicaoSucessoTipo('pet')
+      refreshAll()
+      void recarregar()
     } catch (requestError) {
       setErro(requestError instanceof Error ? requestError.message : 'Erro ao atualizar pet.')
     } finally {
@@ -139,17 +139,20 @@ export function PetsPage() {
     setErro('')
     try {
       await apiRequest(`/pets/${encodeURIComponent(petId)}`, { method: 'DELETE' })
-      setPets((prev) => prev.filter((p) => p.id !== petId))
       setMensagem('Pet excluído.')
+      refreshAll()
+      void recarregar()
       if (petEditandoId === petId) fecharModalEdicaoPet()
     } catch (requestError) {
       setErro(requestError instanceof Error ? requestError.message : 'Erro ao excluir pet.')
     }
   }
 
-  if (carregando) {
-    return <p className="panel-empty">Carregando pets…</p>
+  if (carregando && pets.length === 0) {
+    return <Skeleton lines={5} />
   }
+
+  const podeExcluir = isAdmin(role)
 
   return (
     <>
@@ -211,6 +214,16 @@ export function PetsPage() {
               ))}
             </select>
           </label>
+          <label className="panel-field-label">
+            URL da foto (opcional)
+            <input
+              className="panel-input"
+              type="url"
+              placeholder="https://..."
+              value={petForm.fotoUrl}
+              onChange={(event) => setPetForm({ ...petForm, fotoUrl: event.target.value })}
+            />
+          </label>
           <LoadingButton loading={salvando} loadingLabel="Salvando…">
             Cadastrar pet
           </LoadingButton>
@@ -219,7 +232,7 @@ export function PetsPage() {
         <div className="card panel-card">
           <div className="panel-card-toolbar">
             <h2 className="panel-card-title panel-card-title--plain">Pets cadastrados</h2>
-            <span className="panel-badge">{petsFiltrados.length}</span>
+            <span className="panel-badge">{totalElements}</span>
           </div>
           <CampoBusca
             valor={buscaPets}
@@ -228,13 +241,23 @@ export function PetsPage() {
             label="Buscar pets"
           />
           {pets.length === 0 ? (
-            <p className="panel-empty">Nenhum pet cadastrado. Cadastre clientes primeiro, depois os pets.</p>
-          ) : petsFiltrados.length === 0 ? (
-            <p className="panel-empty">Nenhum pet encontrado para esta busca.</p>
+            <EmptyState
+              title={buscaDebounced ? 'Nenhum resultado' : 'Nenhum pet cadastrado'}
+              description="Cadastre clientes primeiro, depois os pets."
+            />
           ) : (
-            <ul className="panel-data-list">
-              {petsFiltrados.map((pet) => (
+            <PaginatedList
+              items={pets}
+              page={page}
+              onPageChange={setPage}
+              totalPages={totalPages}
+              totalElements={totalElements}
+              serverSide
+              renderItem={(pet) => (
                 <li key={pet.id} className="panel-data-row panel-data-row--actions">
+                  {pet.fotoUrl && (
+                    <img className="pet-avatar" src={pet.fotoUrl} alt="" width={44} height={44} />
+                  )}
                   <div className="panel-data-row-body">
                     <div className="panel-data-row-main">
                       <span className="panel-data-name">{pet.nome}</span>
@@ -247,6 +270,15 @@ export function PetsPage() {
                     </div>
                   </div>
                   <div className="panel-row-actions">
+                    {onAbrirFicha && (
+                      <button
+                        type="button"
+                        className="panel-cancel-btn panel-row-btn-mini"
+                        onClick={() => onAbrirFicha(pet.id)}
+                      >
+                        Ficha
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="panel-edit-btn"
@@ -256,19 +288,21 @@ export function PetsPage() {
                     >
                       <IconeEditar />
                     </button>
-                    <button
-                      type="button"
-                      className="panel-delete-btn"
-                      aria-label={`Excluir pet ${pet.nome}`}
-                      title="Excluir pet"
-                      onClick={() => setConfirmExcluir({ id: pet.id, nome: pet.nome })}
-                    >
-                      ×
-                    </button>
+                    {podeExcluir && (
+                      <button
+                        type="button"
+                        className="panel-delete-btn"
+                        aria-label={`Excluir pet ${pet.nome}`}
+                        title="Excluir pet"
+                        onClick={() => setConfirmExcluir({ id: pet.id, nome: pet.nome })}
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
                 </li>
-              ))}
-            </ul>
+              )}
+            />
           )}
         </div>
       </section>
@@ -335,6 +369,15 @@ export function PetsPage() {
                 </option>
               ))}
             </select>
+          </label>
+          <label className="panel-field-label">
+            URL da foto (opcional)
+            <input
+              className="panel-input"
+              type="url"
+              value={petEditForm.fotoUrl}
+              onChange={(event) => setPetEditForm({ ...petEditForm, fotoUrl: event.target.value })}
+            />
           </label>
           <div className="panel-form-actions">
             <LoadingButton loading={salvando} loadingLabel="Salvando…">

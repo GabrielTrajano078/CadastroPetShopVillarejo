@@ -1,65 +1,54 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { apiRequest, fetchAllPages } from '../api/client'
+import { apiRequest } from '../api/client'
 import { CampoBusca } from '../components/ui/CampoBusca'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { EmptyState } from '../components/ui/EmptyState'
 import { IconeEditar } from '../components/ui/IconeEditar'
 import { LoadingButton } from '../components/ui/LoadingButton'
 import { Modal } from '../components/ui/Modal'
+import { PaginatedList } from '../components/ui/PaginatedList'
+import { Skeleton } from '../components/ui/Skeleton'
 import { SuccessDialog } from '../components/ui/SuccessDialog'
+import { isAdmin, useAuth } from '../context/AuthContext'
 import { useFlash } from '../context/FlashContext'
+import { useRefresh } from '../context/RefreshContext'
+import { useDebouncedValue, usePagedResource } from '../hooks/usePagedResource'
 import {
   EDICAO_SUCESSO_MENSAGEM,
-  correspondeBusca,
-  normalizarBusca,
   type Cliente,
   type EdicaoSucessoTipo,
 } from '../types/models'
 import { isValidCpf, maskCpf, maskTelefone, unmask } from '../utils/masks'
+import { validateRequired, validateTelefone } from '../utils/validation'
 
 type ConfirmState = { id: string; nome: string } | null
 
 export function ClientesPage() {
+  const { role } = useAuth()
   const { setMensagem, setErro } = useFlash()
-  const [clientes, setClientes] = useState<Cliente[]>([])
+  const { version, refreshAll } = useRefresh()
   const [buscaClientes, setBuscaClientes] = useState('')
+  const buscaDebounced = useDebouncedValue(buscaClientes)
+  const {
+    items: clientes,
+    page,
+    setPage,
+    totalPages,
+    totalElements,
+    carregando,
+    recarregar,
+  } = usePagedResource<Cliente>('/clientes', 10, [version, buscaDebounced], buscaDebounced)
   const [clienteForm, setClienteForm] = useState({ nome: '', cpf: '', telefone: '', endereco: '' })
   const [clienteEditandoId, setClienteEditandoId] = useState<string | null>(null)
   const [clienteEditForm, setClienteEditForm] = useState({ nome: '', cpf: '', telefone: '', endereco: '' })
   const [edicaoSucessoTipo, setEdicaoSucessoTipo] = useState<EdicaoSucessoTipo | null>(null)
   const [confirmExcluir, setConfirmExcluir] = useState<ConfirmState>(null)
   const [salvando, setSalvando] = useState(false)
-  const [carregando, setCarregando] = useState(true)
 
   useEffect(() => {
-    let ativo = true
-    async function carregar() {
-      try {
-        const data = await fetchAllPages<Cliente>('/clientes')
-        if (ativo) setClientes(data)
-      } catch (requestError) {
-        if (ativo) setErro(requestError instanceof Error ? requestError.message : 'Erro ao carregar clientes.')
-      } finally {
-        if (ativo) setCarregando(false)
-      }
-    }
-    void carregar()
-    return () => {
-      ativo = false
-    }
-  }, [setErro])
-
-  const clientesFiltrados = useMemo(() => {
-    const termo = normalizarBusca(buscaClientes)
-    if (!termo) return clientes
-    return clientes.filter(
-      (cliente) =>
-        correspondeBusca(cliente.nome, termo) ||
-        correspondeBusca(cliente.cpf, termo) ||
-        correspondeBusca(cliente.telefone, termo) ||
-        correspondeBusca(cliente.endereco, termo),
-    )
-  }, [clientes, buscaClientes])
+    void recarregar()
+  }, [version, recarregar])
 
   function fecharModalEdicaoCliente() {
     setClienteEditandoId(null)
@@ -80,29 +69,48 @@ export function ClientesPage() {
 
   function payloadCliente(form: typeof clienteForm) {
     return {
-      nome: form.nome,
+      nome: form.nome.trim(),
       cpf: unmask(form.cpf),
       telefone: unmask(form.telefone),
-      endereco: form.endereco,
+      endereco: form.endereco.trim(),
     }
+  }
+
+  function validarFormulario(form: typeof clienteForm): boolean {
+    const required = validateRequired(
+      { nome: form.nome, cpf: form.cpf, telefone: form.telefone, endereco: form.endereco },
+      { nome: 'Nome', cpf: 'CPF', telefone: 'Telefone', endereco: 'Endereço' },
+    )
+    if (required) {
+      setErro(required)
+      return false
+    }
+    if (!isValidCpf(form.cpf)) {
+      setErro('CPF inválido.')
+      return false
+    }
+    const telErro = validateTelefone(form.telefone)
+    if (telErro) {
+      setErro(telErro)
+      return false
+    }
+    return true
   }
 
   async function cadastrarCliente(event: FormEvent) {
     event.preventDefault()
     setErro('')
-    if (!isValidCpf(clienteForm.cpf)) {
-      setErro('CPF inválido.')
-      return
-    }
+    if (!validarFormulario(clienteForm)) return
     setSalvando(true)
     try {
-      const novo = await apiRequest<Cliente>('/clientes', {
+      await apiRequest<Cliente>('/clientes', {
         method: 'POST',
         body: JSON.stringify(payloadCliente(clienteForm)),
       })
-      setClientes((prev) => [...prev, novo])
       setClienteForm({ nome: '', cpf: '', telefone: '', endereco: '' })
       setMensagem('Cliente cadastrado com sucesso.')
+      refreshAll()
+      void recarregar()
     } catch (requestError) {
       setErro(requestError instanceof Error ? requestError.message : 'Erro ao cadastrar cliente.')
     } finally {
@@ -114,19 +122,17 @@ export function ClientesPage() {
     event.preventDefault()
     if (!clienteEditandoId) return
     setErro('')
-    if (!isValidCpf(clienteEditForm.cpf)) {
-      setErro('CPF inválido.')
-      return
-    }
+    if (!validarFormulario(clienteEditForm)) return
     setSalvando(true)
     try {
-      const atualizado = await apiRequest<Cliente>(`/clientes/${encodeURIComponent(clienteEditandoId)}`, {
+      await apiRequest<Cliente>(`/clientes/${encodeURIComponent(clienteEditandoId)}`, {
         method: 'PUT',
         body: JSON.stringify(payloadCliente(clienteEditForm)),
       })
-      setClientes((prev) => prev.map((c) => (c.id === clienteEditandoId ? atualizado : c)))
       fecharModalEdicaoCliente()
       setEdicaoSucessoTipo('cliente')
+      refreshAll()
+      void recarregar()
     } catch (requestError) {
       setErro(requestError instanceof Error ? requestError.message : 'Erro ao atualizar cliente.')
     } finally {
@@ -142,17 +148,20 @@ export function ClientesPage() {
     setMensagem('')
     try {
       await apiRequest(`/clientes/${encodeURIComponent(clienteId)}`, { method: 'DELETE' })
-      setClientes((prev) => prev.filter((c) => c.id !== clienteId))
       setMensagem('Cliente excluído.')
+      refreshAll()
+      void recarregar()
       if (clienteEditandoId === clienteId) fecharModalEdicaoCliente()
     } catch (requestError) {
       setErro(requestError instanceof Error ? requestError.message : 'Erro ao excluir cliente.')
     }
   }
 
-  if (carregando) {
-    return <p className="panel-empty">Carregando clientes…</p>
+  if (carregando && clientes.length === 0) {
+    return <Skeleton lines={5} />
   }
+
+  const podeExcluir = isAdmin(role)
 
   return (
     <>
@@ -208,7 +217,7 @@ export function ClientesPage() {
         <div className="card panel-card">
           <div className="panel-card-toolbar">
             <h2 className="panel-card-title panel-card-title--plain">Clientes cadastrados</h2>
-            <span className="panel-badge">{clientesFiltrados.length}</span>
+            <span className="panel-badge">{totalElements}</span>
           </div>
           <CampoBusca
             valor={buscaClientes}
@@ -217,17 +226,31 @@ export function ClientesPage() {
             label="Buscar clientes"
           />
           {clientes.length === 0 ? (
-            <p className="panel-empty">Nenhum cliente ainda. Use o formulário ao lado para cadastrar.</p>
-          ) : clientesFiltrados.length === 0 ? (
-            <p className="panel-empty">Nenhum cliente encontrado para esta busca.</p>
+            <EmptyState
+              title={buscaDebounced ? 'Nenhum resultado' : 'Nenhum cliente cadastrado'}
+              description={
+                buscaDebounced
+                  ? 'Tente outro termo na busca.'
+                  : 'Comece cadastrando o primeiro tutor no formulário ao lado.'
+              }
+            />
           ) : (
-            <ul className="panel-data-list">
-              {clientesFiltrados.map((cliente) => (
+            <PaginatedList
+              items={clientes}
+              page={page}
+              onPageChange={setPage}
+              totalPages={totalPages}
+              totalElements={totalElements}
+              serverSide
+              renderItem={(cliente) => (
                 <li key={cliente.id} className="panel-data-row panel-data-row--actions">
                   <div className="panel-data-row-body">
                     <div className="panel-data-row-main">
                       <span className="panel-data-name">{cliente.nome}</span>
                       <span className="panel-data-chip">CPF {maskCpf(cliente.cpf)}</span>
+                      <span className="panel-data-chip panel-data-chip--sky">
+                        {cliente.quantidadePets ?? 0} pets
+                      </span>
                     </div>
                     <div className="panel-data-meta">
                       {maskTelefone(cliente.telefone)} · {cliente.endereco}
@@ -243,19 +266,21 @@ export function ClientesPage() {
                     >
                       <IconeEditar />
                     </button>
-                    <button
-                      type="button"
-                      className="panel-delete-btn"
-                      aria-label={`Excluir cliente ${cliente.nome}`}
-                      title="Excluir cliente"
-                      onClick={() => setConfirmExcluir({ id: cliente.id, nome: cliente.nome })}
-                    >
-                      ×
-                    </button>
+                    {podeExcluir && (
+                      <button
+                        type="button"
+                        className="panel-delete-btn"
+                        aria-label={`Excluir cliente ${cliente.nome}`}
+                        title="Excluir cliente"
+                        onClick={() => setConfirmExcluir({ id: cliente.id, nome: cliente.nome })}
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
                 </li>
-              ))}
-            </ul>
+              )}
+            />
           )}
         </div>
       </section>

@@ -1,6 +1,7 @@
 package com.petshop.mvp.service;
 
 import com.petshop.mvp.dto.auth.AuthResponse;
+import com.petshop.mvp.dto.auth.ChangePasswordRequest;
 import com.petshop.mvp.dto.auth.LoginRequest;
 import com.petshop.mvp.dto.auth.RegisterRequest;
 import com.petshop.mvp.exception.BusinessException;
@@ -8,6 +9,7 @@ import com.petshop.mvp.model.Usuario;
 import com.petshop.mvp.repository.UsuarioRepository;
 import com.petshop.mvp.security.JwtService;
 import java.time.LocalDateTime;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -54,5 +56,18 @@ public class AuthService {
 
         String token = jwtService.generateToken(usuario.getUsername(), usuario.getRole().name());
         return new AuthResponse(token, usuario.getUsername(), usuario.getRole());
+    }
+
+    public void alterarSenha(ChangePasswordRequest request) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        Usuario usuario = usuarioRepository.findByUsername(username)
+            .orElseThrow(() -> new BusinessException("Usuario nao encontrado"));
+
+        if (!passwordEncoder.matches(request.getSenhaAtual(), usuario.getPasswordHash())) {
+            throw new BusinessException("Senha atual incorreta");
+        }
+
+        usuario.setPasswordHash(passwordEncoder.encode(request.getNovaSenha()));
+        usuarioRepository.save(usuario);
     }
 }

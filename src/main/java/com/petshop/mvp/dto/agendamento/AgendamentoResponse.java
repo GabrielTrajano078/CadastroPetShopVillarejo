@@ -11,6 +11,7 @@ public class AgendamentoResponse {
     private String servicoId;
     private LocalDateTime dataHora;
     private StatusAgendamento status;
+    private String profissional;
     private LocalDateTime criadoEm;
     private LocalDateTime atualizadoEm;
     private String criadoPor;
@@ -23,6 +24,7 @@ public class AgendamentoResponse {
         response.setServicoId(agendamento.getServicoId());
         response.setDataHora(agendamento.getDataHora());
         response.setStatus(agendamento.getStatus());
+        response.setProfissional(agendamento.getProfissional());
         response.setCriadoEm(agendamento.getCriadoEm());
         response.setAtualizadoEm(agendamento.getAtualizadoEm());
         response.setCriadoPor(agendamento.getCriadoPor());
@@ -68,6 +70,14 @@ public class AgendamentoResponse {
 
     public void setStatus(StatusAgendamento status) {
         this.status = status;
+    }
+
+    public String getProfissional() {
+        return profissional;
+    }
+
+    public void setProfissional(String profissional) {
+        this.profissional = profissional;
     }
 
     public LocalDateTime getCriadoEm() {

@@ -1,6 +1,7 @@
 package com.petshop.mvp.service;
 
 import com.petshop.mvp.dto.cliente.ClienteRequest;
+import com.petshop.mvp.dto.cliente.ClienteResponse;
 import com.petshop.mvp.exception.BusinessException;
 import com.petshop.mvp.exception.ResourceNotFoundException;
 import com.petshop.mvp.model.Cliente;
@@ -15,6 +16,8 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import com.petshop.mvp.util.SearchUtils;
 
 @Service
 public class ClienteService {
@@ -48,8 +51,16 @@ public class ClienteService {
         return clienteRepository.save(cliente);
     }
 
-    public Page<Cliente> listar(Pageable pageable) {
+    public Page<Cliente> listar(Pageable pageable, String busca) {
+        if (StringUtils.hasText(busca)) {
+            return clienteRepository.search(SearchUtils.escapeRegex(busca), pageable);
+        }
         return clienteRepository.findAll(pageable);
+    }
+
+    public Page<ClienteResponse> listarComContagemPets(Pageable pageable, String busca) {
+        return listar(pageable, busca).map(
+            cliente -> ClienteResponse.from(cliente, petRepository.countByClienteId(cliente.getId())));
     }
 
     public Cliente buscarPorId(String clienteId) {

@@ -1,44 +1,35 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { fetchAllPages } from '../api/client'
 import { LoadingButton } from '../components/ui/LoadingButton'
+import { PaginatedList } from '../components/ui/PaginatedList'
 import { useFlash } from '../context/FlashContext'
+import { usePagedResource } from '../hooks/usePagedResource'
 import type { Atendimento, Pet, Servico } from '../types/models'
 import { formatDateTime, isSameDay, parseAgendamentoDate } from '../utils/dates'
 
 export function HistoricoPage() {
   const { setMensagem, setErro } = useFlash()
-  const [pets, setPets] = useState<Pet[]>([])
-  const [servicos, setServicos] = useState<Servico[]>([])
-  const [historico, setHistorico] = useState<Atendimento[]>([])
+  const { items: pets, carregando: carregandoPets } = usePagedResource<Pet>('/pets', 200, [])
+  const { items: servicos } = usePagedResource<Servico>('/servicos', 200, [])
   const [petHistoricoId, setPetHistoricoId] = useState('')
   const [filtroData, setFiltroData] = useState('')
-  const [carregando, setCarregando] = useState(true)
-  const [buscando, setBuscando] = useState(false)
+  const [buscarAtivo, setBuscarAtivo] = useState(false)
+  const historicoPath = buscarAtivo && petHistoricoId
+    ? `/pets/${encodeURIComponent(petHistoricoId)}/historico`
+    : ''
+  const {
+    items: historico,
+    page,
+    setPage,
+    totalPages,
+    totalElements,
+    carregando: carregandoHistorico,
+    recarregar,
+  } = usePagedResource<Atendimento>(historicoPath, 10, [petHistoricoId, buscarAtivo])
 
   useEffect(() => {
-    let ativo = true
-    async function carregar() {
-      try {
-        const [petsData, servicosData] = await Promise.all([
-          fetchAllPages<Pet>('/pets'),
-          fetchAllPages<Servico>('/servicos'),
-        ])
-        if (ativo) {
-          setPets(petsData)
-          setServicos(servicosData)
-        }
-      } catch (requestError) {
-        if (ativo) setErro(requestError instanceof Error ? requestError.message : 'Erro ao carregar dados.')
-      } finally {
-        if (ativo) setCarregando(false)
-      }
-    }
-    void carregar()
-    return () => {
-      ativo = false
-    }
-  }, [setErro])
+    if (buscarAtivo) void recarregar()
+  }, [buscarAtivo, recarregar])
 
   function nomePet(petId: string): string {
     return pets.find((p) => p.id === petId)?.nome ?? petId
@@ -58,19 +49,12 @@ export function HistoricoPage() {
   async function buscarHistorico(event: FormEvent) {
     event.preventDefault()
     setErro('')
-    setBuscando(true)
-    try {
-      const data = await fetchAllPages<Atendimento>(`/pets/${encodeURIComponent(petHistoricoId)}/historico`)
-      setHistorico(data)
-      setMensagem('Histórico carregado.')
-    } catch (requestError) {
-      setErro(requestError instanceof Error ? requestError.message : 'Erro ao buscar histórico.')
-    } finally {
-      setBuscando(false)
-    }
+    setBuscarAtivo(true)
+    setPage(0)
+    setMensagem('Histórico carregado.')
   }
 
-  if (carregando) {
+  if (carregandoPets && pets.length === 0) {
     return <p className="panel-empty">Carregando…</p>
   }
 
@@ -84,7 +68,10 @@ export function HistoricoPage() {
           <select
             className="panel-input"
             value={petHistoricoId}
-            onChange={(event) => setPetHistoricoId(event.target.value)}
+            onChange={(event) => {
+              setPetHistoricoId(event.target.value)
+              setBuscarAtivo(false)
+            }}
             required
           >
             <option value="">Selecione</option>
@@ -95,7 +82,7 @@ export function HistoricoPage() {
             ))}
           </select>
         </label>
-        <LoadingButton loading={buscando} loadingLabel="Buscando…">
+        <LoadingButton loading={carregandoHistorico} loadingLabel="Buscando…">
           Buscar histórico
         </LoadingButton>
       </form>
@@ -103,7 +90,7 @@ export function HistoricoPage() {
       <div className="card panel-card">
         <div className="panel-card-toolbar">
           <h2 className="panel-card-title panel-card-title--plain">Atendimentos</h2>
-          <span className="panel-badge">{historicoFiltrado.length}</span>
+          <span className="panel-badge">{buscarAtivo ? totalElements : 0}</span>
         </div>
 
         {historico.length > 0 && (
@@ -118,13 +105,21 @@ export function HistoricoPage() {
           </label>
         )}
 
-        {historico.length === 0 ? (
+        {!buscarAtivo ? (
           <p className="panel-empty">Escolha um pet e busque para ver o histórico aqui.</p>
         ) : historicoFiltrado.length === 0 ? (
-          <p className="panel-empty">Nenhum atendimento nesta data.</p>
+          <p className="panel-empty">
+            {carregandoHistorico ? 'Carregando…' : 'Nenhum atendimento encontrado.'}
+          </p>
         ) : (
-          <ul className="panel-data-list">
-            {historicoFiltrado.map((item) => (
+          <PaginatedList
+            items={historicoFiltrado}
+            page={page}
+            onPageChange={setPage}
+            totalPages={totalPages}
+            totalElements={totalElements}
+            serverSide={!filtroData}
+            renderItem={(item) => (
               <li key={item.id} className="panel-data-row">
                 <div className="panel-data-row-main">
                   <span className="panel-data-name">{nomePet(item.petId)}</span>
@@ -135,8 +130,8 @@ export function HistoricoPage() {
                   <span>{item.observacao || 'Sem observação'}</span>
                 </div>
               </li>
-            ))}
-          </ul>
+            )}
+          />
         )}
       </div>
     </section>

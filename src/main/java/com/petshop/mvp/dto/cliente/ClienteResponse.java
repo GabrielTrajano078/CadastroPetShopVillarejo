@@ -10,18 +10,24 @@ public class ClienteResponse {
     private String cpf;
     private String telefone;
     private String endereco;
+    private long quantidadePets;
     private LocalDateTime criadoEm;
     private LocalDateTime atualizadoEm;
     private String criadoPor;
     private String atualizadoPor;
 
     public static ClienteResponse from(Cliente cliente) {
+        return from(cliente, 0);
+    }
+
+    public static ClienteResponse from(Cliente cliente, long quantidadePets) {
         ClienteResponse response = new ClienteResponse();
         response.setId(cliente.getId());
         response.setNome(cliente.getNome());
         response.setCpf(cliente.getCpf());
         response.setTelefone(cliente.getTelefone());
         response.setEndereco(cliente.getEndereco());
+        response.setQuantidadePets(quantidadePets);
         response.setCriadoEm(cliente.getCriadoEm());
         response.setAtualizadoEm(cliente.getAtualizadoEm());
         response.setCriadoPor(cliente.getCriadoPor());
@@ -67,6 +73,14 @@ public class ClienteResponse {
 
     public void setEndereco(String endereco) {
         this.endereco = endereco;
+    }
+
+    public long getQuantidadePets() {
+        return quantidadePets;
+    }
+
+    public void setQuantidadePets(long quantidadePets) {
+        this.quantidadePets = quantidadePets;
     }
 
     public LocalDateTime getCriadoEm() {

@@ -6,6 +6,9 @@ export type Cliente = {
   cpf: string
   telefone: string
   endereco: string
+  quantidadePets?: number
+  criadoPor?: string
+  atualizadoPor?: string
 }
 
 export type Pet = {
@@ -15,12 +18,24 @@ export type Pet = {
   raca: string
   idade: number
   clienteId: string
+  fotoUrl?: string | null
+  observacoesClinicas?: string | null
+  criadoPor?: string
+  atualizadoPor?: string
 }
 
 export type Servico = {
   id: string
   nome: string
   descricao: string
+  preco: number
+}
+
+export type Pacote = {
+  id: string
+  nome: string
+  descricao: string
+  servicoIds: string[]
   preco: number
 }
 
@@ -32,7 +47,10 @@ export type Agendamento = {
   servicoId: string
   dataHora: string
   status: StatusAgendamentoValor
+  profissional?: string | null
 }
+
+export type FormaPagamento = 'DINHEIRO' | 'PIX' | 'CARTAO' | 'OUTRO'
 
 export type Atendimento = {
   id: string
@@ -40,7 +58,19 @@ export type Atendimento = {
   servicoId: string
   observacao: string
   realizadoEm: string
+  formaPagamento?: FormaPagamento | null
+  desconto?: number | null
+  pacoteId?: string | null
 }
+
+export const FORMAS_PAGAMENTO: { value: FormaPagamento; label: string }[] = [
+  { value: 'DINHEIRO', label: 'Dinheiro' },
+  { value: 'PIX', label: 'PIX' },
+  { value: 'CARTAO', label: 'Cartão' },
+  { value: 'OUTRO', label: 'Outro' },
+]
+
+export const PROFISSIONAIS_PADRAO = ['Ana', 'Carlos', 'Mariana', 'Roberto']
 
 export type AuthResponse = {
   token: string
@@ -48,13 +78,14 @@ export type AuthResponse = {
   role: Role
 }
 
-export type Aba = 'dashboard' | 'clientes' | 'pets' | 'servicos' | 'agendamentos' | 'historico'
+export type Aba = 'dashboard' | 'clientes' | 'pets' | 'servicos' | 'pacotes' | 'agendamentos' | 'historico'
 
 export const ABA_LABELS: Record<Aba, string> = {
   dashboard: 'Dashboard',
   clientes: 'Clientes',
   pets: 'Pets',
   servicos: 'Serviços',
+  pacotes: 'Pacotes',
   agendamentos: 'Agenda',
   historico: 'Histórico',
 }

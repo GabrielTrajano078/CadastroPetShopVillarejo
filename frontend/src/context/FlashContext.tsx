@@ -1,5 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+
+const AUTO_DISMISS_MS = 5000
 
 type FlashContextValue = {
   mensagem: string
@@ -35,6 +37,12 @@ export function FlashProvider({ children }: { children: ReactNode }) {
     setMensagemState('')
     setErroState('')
   }, [])
+
+  useEffect(() => {
+    if (!mensagem && !erro) return
+    const timer = window.setTimeout(clearFlash, AUTO_DISMISS_MS)
+    return () => window.clearTimeout(timer)
+  }, [mensagem, erro, clearFlash])
 
   const value = useMemo(
     () => ({ mensagem, erro, setMensagem, setErro, clearFlash }),

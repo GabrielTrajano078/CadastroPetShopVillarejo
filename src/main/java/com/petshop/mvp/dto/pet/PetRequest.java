@@ -22,6 +22,9 @@ public class PetRequest {
     @NotNull(message = "Cliente responsavel e obrigatorio")
     private String clienteId;
 
+    private String fotoUrl;
+    private String observacoesClinicas;
+
     public String getNome() {
         return nome;
     }
@@ -62,6 +65,14 @@ public class PetRequest {
         this.clienteId = clienteId;
     }
 
+    public String getFotoUrl() {
+        return fotoUrl;
+    }
+
+    public void setFotoUrl(String fotoUrl) {
+        this.fotoUrl = fotoUrl;
+    }
+
     public Pet toEntity() {
         Pet pet = new Pet();
         pet.setNome(nome);
@@ -69,6 +80,16 @@ public class PetRequest {
         pet.setRaca(raca);
         pet.setIdade(idade);
         pet.setClienteId(clienteId);
+        pet.setFotoUrl(fotoUrl);
+        pet.setObservacoesClinicas(observacoesClinicas);
         return pet;
+    }
+
+    public String getObservacoesClinicas() {
+        return observacoesClinicas;
+    }
+
+    public void setObservacoesClinicas(String observacoesClinicas) {
+        this.observacoesClinicas = observacoesClinicas;
     }
 }

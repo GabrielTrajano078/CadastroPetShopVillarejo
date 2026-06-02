@@ -1,6 +1,7 @@
 package com.petshop.mvp.model;
 
 import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -19,6 +20,9 @@ public class Atendimento {
 
     private String observacao;
     private LocalDateTime realizadoEm = LocalDateTime.now();
+    private FormaPagamento formaPagamento;
+    private BigDecimal desconto;
+    private String pacoteId;
 
     public String getId() {
         return id;
@@ -58,5 +62,29 @@ public class Atendimento {
 
     public void setRealizadoEm(LocalDateTime realizadoEm) {
         this.realizadoEm = realizadoEm;
+    }
+
+    public FormaPagamento getFormaPagamento() {
+        return formaPagamento;
+    }
+
+    public void setFormaPagamento(FormaPagamento formaPagamento) {
+        this.formaPagamento = formaPagamento;
+    }
+
+    public BigDecimal getDesconto() {
+        return desconto;
+    }
+
+    public void setDesconto(BigDecimal desconto) {
+        this.desconto = desconto;
+    }
+
+    public String getPacoteId() {
+        return pacoteId;
+    }
+
+    public void setPacoteId(String pacoteId) {
+        this.pacoteId = pacoteId;
     }
 }

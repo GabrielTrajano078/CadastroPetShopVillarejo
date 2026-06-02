@@ -11,6 +11,8 @@ public class PetResponse {
     private String raca;
     private int idade;
     private String clienteId;
+    private String fotoUrl;
+    private String observacoesClinicas;
     private LocalDateTime criadoEm;
     private LocalDateTime atualizadoEm;
     private String criadoPor;
@@ -24,6 +26,8 @@ public class PetResponse {
         response.setRaca(pet.getRaca());
         response.setIdade(pet.getIdade());
         response.setClienteId(pet.getClienteId());
+        response.setFotoUrl(pet.getFotoUrl());
+        response.setObservacoesClinicas(pet.getObservacoesClinicas());
         response.setCriadoEm(pet.getCriadoEm());
         response.setAtualizadoEm(pet.getAtualizadoEm());
         response.setCriadoPor(pet.getCriadoPor());
@@ -77,6 +81,22 @@ public class PetResponse {
 
     public void setClienteId(String clienteId) {
         this.clienteId = clienteId;
+    }
+
+    public String getFotoUrl() {
+        return fotoUrl;
+    }
+
+    public void setFotoUrl(String fotoUrl) {
+        this.fotoUrl = fotoUrl;
+    }
+
+    public String getObservacoesClinicas() {
+        return observacoesClinicas;
+    }
+
+    public void setObservacoesClinicas(String observacoesClinicas) {
+        this.observacoesClinicas = observacoesClinicas;
     }
 
     public LocalDateTime getCriadoEm() {

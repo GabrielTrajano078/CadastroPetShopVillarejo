@@ -16,6 +16,7 @@ public class Agendamento extends AuditableDocument {
     private String servicoId;
     private LocalDateTime dataHora;
     private StatusAgendamento status = StatusAgendamento.AGENDADO;
+    private String profissional;
 
     public String getId() {
         return id;
@@ -55,5 +56,13 @@ public class Agendamento extends AuditableDocument {
 
     public void setStatus(StatusAgendamento status) {
         this.status = status;
+    }
+
+    public String getProfissional() {
+        return profissional;
+    }
+
+    public void setProfissional(String profissional) {
+        this.profissional = profissional;
     }
 }

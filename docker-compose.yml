@@ -3,6 +3,11 @@ services:
     image: mongo:8
     container_name: petshop-mongo
     restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
       MONGO_INITDB_ROOT_PASSWORD: admin
@@ -19,7 +24,14 @@ services:
     container_name: petshop-backend
     restart: unless-stopped
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:8080/actuator/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
     environment:
       MONGODB_URI: ${MONGODB_URI:-mongodb://admin:admin@mongodb:27017/petshop?authSource=admin}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
@@ -34,7 +46,8 @@ services:
     container_name: petshop-frontend
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "5173:5173"
 

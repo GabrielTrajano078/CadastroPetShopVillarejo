@@ -79,6 +79,36 @@ npm run dev
 
 O Vite encaminha `/api/*` para `http://127.0.0.1:8080` (mesma origem, sem CORS no dev).
 
+## Subir tudo em 2 minutos (desenvolvimento)
+
+```bash
+# 1. Banco
+docker compose up -d mongodb
+
+# 2. API (terminal 1)
+export MONGODB_URI="mongodb://admin:admin@localhost:27018/petshop?authSource=admin"
+export JWT_SECRET="dev-secret"
+./mvnw spring-boot:run
+
+# 3. Frontend (terminal 2)
+cd frontend && npm install && npm run dev
+```
+
+Acesse http://localhost:5173 e entre com:
+- **atendente** / **petshop123**
+- **admin** / **admin123** (se seed/demo ativo)
+
+### Troubleshooting
+
+| Sintoma | Causa provável | Solução |
+|---------|----------------|---------|
+| **502 Bad Gateway** no frontend | API Spring não está na porta 8080 | Rode `./mvnw spring-boot:run` |
+| Banner "API indisponível" | Mongo parado ou URI errada | `docker compose up -d mongodb` |
+| Login falha | Usuário não existe | Registre via `/api/auth/register` ou ative seed demo |
+| Página em branco após build | `VITE_API_URL` incorreto | Deixe vazio no dev (usa proxy `/api`) |
+
+Health check da API: http://localhost:8080/actuator/health
+
 ## Autenticacao (JWT)
 
 Registre um usuario e faca login para obter um token Bearer.
@@ -131,6 +161,10 @@ No frontend, use a tela de login/cadastro; com `VITE_API_URL` vazio, as requisic
 - `GET /api/agendamentos`
 - `POST /api/atendimentos`
 - `GET /api/pets/{petId}/historico`
+- `GET /api/pacotes`
+- `POST /api/pacotes`
+- `GET /api/relatorios/export.pdf`
+- `POST /api/notificacoes/lembrete/{agendamentoId}` (gera link WhatsApp)
 
 Documentacao interativa: http://localhost:8080/swagger-ui.html
 
@@ -186,4 +220,8 @@ Documentacao interativa: http://localhost:8080/swagger-ui.html
 
 ## CI
 
-Em cada push, o workflow em `.github/workflows/ci.yml` executa `./mvnw test` e `npm ci && npm run build` no frontend.
+Em cada push, o workflow em `.github/workflows/ci.yml` executa:
+- `./mvnw test` (backend)
+- `npm ci`, `npm test`, `npm run build` (frontend)
+
+Testes E2E (Playwright) localmente: suba API + frontend e rode `cd frontend && npm run test:e2e`.

@@ -9,9 +9,14 @@ export type PageResponse<T> = {
 const TOKEN_KEY = 'petshop_token'
 
 let onUnauthorized: (() => void) | null = null
+let onApiStatusChange: ((online: boolean) => void) | null = null
 
 export function setUnauthorizedHandler(handler: () => void): void {
   onUnauthorized = handler
+}
+
+export function setApiStatusHandler(handler: (online: boolean) => void): void {
+  onApiStatusChange = handler
 }
 
 export function getStoredToken(): string | null {
@@ -32,7 +37,28 @@ export function apiBaseUrl(): string {
   return ''
 }
 
-export async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
+export function isApiNetworkError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('conectar à API')
+}
+
+async function parseErrorMessage(response: Response): Promise<string> {
+  let errorMessage = `Erro ${response.status}`
+  if (response.status === 502 || response.status === 503) {
+    errorMessage =
+      'API indisponível (502). Verifique se o backend Spring Boot está rodando na porta 8080.'
+    onApiStatusChange?.(false)
+    return errorMessage
+  }
+  try {
+    const body = (await response.json()) as { message?: string }
+    if (body?.message) errorMessage = body.message
+  } catch {
+    // ignore parse error
+  }
+  return errorMessage
+}
+
+export async function apiRequest<T>(path: string, options?: RequestInit, retries = 1): Promise<T> {
   const prefix = apiBaseUrl() ? `${apiBaseUrl()}/api` : '/api'
   const token = getStoredToken()
   const headers: Record<string, string> = {
@@ -43,32 +69,47 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
     headers.Authorization = `Bearer ${token}`
   }
 
-  const response = await fetch(`${prefix}${path}`, {
-    ...options,
-    headers,
-  })
+  try {
+    const response = await fetch(`${prefix}${path}`, {
+      ...options,
+      headers,
+    })
 
-  if (response.status === 401) {
-    onUnauthorized?.()
-    throw new Error('Sessão expirada. Faça login novamente.')
-  }
-
-  if (!response.ok) {
-    let errorMessage = `Erro ${response.status}`
-    try {
-      const body = (await response.json()) as { message?: string }
-      if (body?.message) errorMessage = body.message
-    } catch {
-      // ignore parse error
+    if (response.status === 401) {
+      onUnauthorized?.()
+      throw new Error('Sessão expirada. Faça login novamente.')
     }
-    throw new Error(errorMessage)
-  }
 
-  if (response.status === 204) {
-    return null as T
-  }
+    if (!response.ok) {
+      const errorMessage = await parseErrorMessage(response)
+      throw new Error(errorMessage)
+    }
 
-  return response.json() as Promise<T>
+    onApiStatusChange?.(true)
+
+    if (response.status === 204) {
+      return null as T
+    }
+
+    return response.json() as Promise<T>
+  } catch (error) {
+    const isNetworkFailure =
+      error instanceof TypeError ||
+      (error instanceof Error && /failed to fetch|network/i.test(error.message))
+
+    if (isNetworkFailure) {
+      onApiStatusChange?.(false)
+      if (retries > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, 800))
+        return apiRequest<T>(path, options, retries - 1)
+      }
+      throw new Error(
+        'Não foi possível conectar à API. Verifique se o backend está rodando na porta 8080.',
+        { cause: error },
+      )
+    }
+    throw error
+  }
 }
 
 export async function fetchAllPages<T>(path: string): Promise<T[]> {

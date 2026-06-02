@@ -1,7 +1,9 @@
 package com.petshop.mvp.dto.atendimento;
 
 import com.petshop.mvp.model.Atendimento;
+import com.petshop.mvp.model.FormaPagamento;
 import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class AtendimentoRequest {
@@ -14,6 +16,9 @@ public class AtendimentoRequest {
 
     private String observacao;
     private LocalDateTime realizadoEm;
+    private FormaPagamento formaPagamento;
+    private BigDecimal desconto;
+    private String pacoteId;
 
     public String getPetId() {
         return petId;
@@ -47,12 +52,39 @@ public class AtendimentoRequest {
         this.realizadoEm = realizadoEm;
     }
 
+    public FormaPagamento getFormaPagamento() {
+        return formaPagamento;
+    }
+
+    public void setFormaPagamento(FormaPagamento formaPagamento) {
+        this.formaPagamento = formaPagamento;
+    }
+
+    public BigDecimal getDesconto() {
+        return desconto;
+    }
+
+    public void setDesconto(BigDecimal desconto) {
+        this.desconto = desconto;
+    }
+
+    public String getPacoteId() {
+        return pacoteId;
+    }
+
+    public void setPacoteId(String pacoteId) {
+        this.pacoteId = pacoteId;
+    }
+
     public Atendimento toEntity() {
         Atendimento atendimento = new Atendimento();
         atendimento.setPetId(petId);
         atendimento.setServicoId(servicoId);
         atendimento.setObservacao(observacao);
         atendimento.setRealizadoEm(realizadoEm);
+        atendimento.setFormaPagamento(formaPagamento);
+        atendimento.setDesconto(desconto);
+        atendimento.setPacoteId(pacoteId);
         return atendimento;
     }
 }

@@ -85,3 +85,7 @@ export function roleLabel(role: Role | null): string {
   if (role === 'ATENDENTE') return 'Atendente'
   return ''
 }
+
+export function isAdmin(role: Role | null): boolean {
+  return role === 'ADMIN'
+}

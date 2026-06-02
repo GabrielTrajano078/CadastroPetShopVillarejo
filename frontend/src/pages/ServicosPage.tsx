@@ -1,63 +1,49 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { apiRequest, fetchAllPages } from '../api/client'
+import { apiRequest } from '../api/client'
 import { CampoBusca } from '../components/ui/CampoBusca'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
+import { EmptyState } from '../components/ui/EmptyState'
 import { IconeEditar } from '../components/ui/IconeEditar'
 import { LoadingButton } from '../components/ui/LoadingButton'
 import { Modal } from '../components/ui/Modal'
+import { PaginatedList } from '../components/ui/PaginatedList'
+import { Skeleton } from '../components/ui/Skeleton'
 import { SuccessDialog } from '../components/ui/SuccessDialog'
+import { isAdmin, useAuth } from '../context/AuthContext'
 import { useFlash } from '../context/FlashContext'
-import {
-  EDICAO_SUCESSO_MENSAGEM,
-  correspondeBusca,
-  normalizarBusca,
-  type EdicaoSucessoTipo,
-  type Servico,
-} from '../types/models'
+import { useRefresh } from '../context/RefreshContext'
+import { useDebouncedValue, usePagedResource } from '../hooks/usePagedResource'
+import { EDICAO_SUCESSO_MENSAGEM, type EdicaoSucessoTipo, type Servico } from '../types/models'
+import { validatePreco, validateRequired } from '../utils/validation'
 
 type ConfirmState = { id: string; nome: string } | null
 
 export function ServicosPage() {
+  const { role } = useAuth()
   const { setMensagem, setErro } = useFlash()
-  const [servicos, setServicos] = useState<Servico[]>([])
+  const { version, refreshAll } = useRefresh()
   const [buscaServicos, setBuscaServicos] = useState('')
+  const buscaDebounced = useDebouncedValue(buscaServicos)
+  const {
+    items: servicos,
+    page,
+    setPage,
+    totalPages,
+    totalElements,
+    carregando,
+    recarregar,
+  } = usePagedResource<Servico>('/servicos', 10, [version, buscaDebounced], buscaDebounced)
   const [servicoForm, setServicoForm] = useState({ nome: '', descricao: '', preco: 0 })
   const [servicoEditandoId, setServicoEditandoId] = useState<string | null>(null)
   const [servicoEditForm, setServicoEditForm] = useState({ nome: '', descricao: '', preco: 0 })
   const [edicaoSucessoTipo, setEdicaoSucessoTipo] = useState<EdicaoSucessoTipo | null>(null)
   const [confirmExcluir, setConfirmExcluir] = useState<ConfirmState>(null)
   const [salvando, setSalvando] = useState(false)
-  const [carregando, setCarregando] = useState(true)
 
   useEffect(() => {
-    let ativo = true
-    async function carregar() {
-      try {
-        const data = await fetchAllPages<Servico>('/servicos')
-        if (ativo) setServicos(data)
-      } catch (requestError) {
-        if (ativo) setErro(requestError instanceof Error ? requestError.message : 'Erro ao carregar serviços.')
-      } finally {
-        if (ativo) setCarregando(false)
-      }
-    }
-    void carregar()
-    return () => {
-      ativo = false
-    }
-  }, [setErro])
-
-  const servicosFiltrados = useMemo(() => {
-    const termo = normalizarBusca(buscaServicos)
-    if (!termo) return servicos
-    return servicos.filter(
-      (servico) =>
-        correspondeBusca(servico.nome, termo) ||
-        correspondeBusca(servico.descricao ?? '', termo) ||
-        correspondeBusca(servico.preco.toFixed(2), termo),
-    )
-  }, [servicos, buscaServicos])
+    void recarregar()
+  }, [version, recarregar])
 
   function fecharModalEdicaoServico() {
     setServicoEditandoId(null)
@@ -78,20 +64,31 @@ export function ServicosPage() {
   async function cadastrarServico(event: FormEvent) {
     event.preventDefault()
     setErro('')
+    const required = validateRequired({ nome: servicoForm.nome }, { nome: 'Nome' })
+    if (required) {
+      setErro(required)
+      return
+    }
+    const precoErro = validatePreco(servicoForm.preco)
+    if (precoErro) {
+      setErro(precoErro)
+      return
+    }
     setSalvando(true)
     try {
       const payload = {
-        nome: servicoForm.nome,
+        nome: servicoForm.nome.trim(),
         descricao: servicoForm.descricao.trim() || undefined,
         preco: Number(servicoForm.preco),
       }
-      const novo = await apiRequest<Servico>('/servicos', {
+      await apiRequest<Servico>('/servicos', {
         method: 'POST',
         body: JSON.stringify(payload),
       })
-      setServicos((prev) => [...prev, novo])
       setServicoForm({ nome: '', descricao: '', preco: 0 })
       setMensagem('Serviço cadastrado com sucesso.')
+      refreshAll()
+      void recarregar()
     } catch (requestError) {
       setErro(requestError instanceof Error ? requestError.message : 'Erro ao cadastrar serviço.')
     } finally {
@@ -110,13 +107,14 @@ export function ServicosPage() {
         descricao: servicoEditForm.descricao.trim() || undefined,
         preco: Number(servicoEditForm.preco),
       }
-      const atualizado = await apiRequest<Servico>(`/servicos/${encodeURIComponent(servicoEditandoId)}`, {
+      await apiRequest<Servico>(`/servicos/${encodeURIComponent(servicoEditandoId)}`, {
         method: 'PUT',
         body: JSON.stringify(payload),
       })
-      setServicos((prev) => prev.map((s) => (s.id === servicoEditandoId ? atualizado : s)))
       fecharModalEdicaoServico()
       setEdicaoSucessoTipo('servico')
+      refreshAll()
+      void recarregar()
     } catch (requestError) {
       setErro(requestError instanceof Error ? requestError.message : 'Erro ao atualizar serviço.')
     } finally {
@@ -131,17 +129,20 @@ export function ServicosPage() {
     setErro('')
     try {
       await apiRequest(`/servicos/${encodeURIComponent(servicoId)}`, { method: 'DELETE' })
-      setServicos((prev) => prev.filter((s) => s.id !== servicoId))
       setMensagem('Serviço excluído.')
+      refreshAll()
+      void recarregar()
       if (servicoEditandoId === servicoId) fecharModalEdicaoServico()
     } catch (requestError) {
       setErro(requestError instanceof Error ? requestError.message : 'Erro ao excluir serviço.')
     }
   }
 
-  if (carregando) {
-    return <p className="panel-empty">Carregando serviços…</p>
+  if (carregando && servicos.length === 0) {
+    return <Skeleton lines={5} />
   }
+
+  const podeExcluir = isAdmin(role)
 
   return (
     <>
@@ -187,7 +188,7 @@ export function ServicosPage() {
         <div className="card panel-card">
           <div className="panel-card-toolbar">
             <h2 className="panel-card-title panel-card-title--plain">Serviços cadastrados</h2>
-            <span className="panel-badge">{servicosFiltrados.length}</span>
+            <span className="panel-badge">{totalElements}</span>
           </div>
           <CampoBusca
             valor={buscaServicos}
@@ -196,12 +197,19 @@ export function ServicosPage() {
             label="Buscar serviços"
           />
           {servicos.length === 0 ? (
-            <p className="panel-empty">Nenhum serviço. Cadastre banho, tosa ou outros itens da sua lista.</p>
-          ) : servicosFiltrados.length === 0 ? (
-            <p className="panel-empty">Nenhum serviço encontrado para esta busca.</p>
+            <EmptyState
+              title={buscaDebounced ? 'Nenhum resultado' : 'Nenhum serviço'}
+              description="Cadastre banho, tosa ou outros itens da sua lista."
+            />
           ) : (
-            <ul className="panel-data-list">
-              {servicosFiltrados.map((servico) => (
+            <PaginatedList
+              items={servicos}
+              page={page}
+              onPageChange={setPage}
+              totalPages={totalPages}
+              totalElements={totalElements}
+              serverSide
+              renderItem={(servico) => (
                 <li key={servico.id} className="panel-data-row panel-data-row--actions">
                   <div className="panel-data-row-body">
                     <div className="panel-data-row-main">
@@ -222,19 +230,21 @@ export function ServicosPage() {
                     >
                       <IconeEditar />
                     </button>
-                    <button
-                      type="button"
-                      className="panel-delete-btn"
-                      aria-label={`Excluir serviço ${servico.nome}`}
-                      title="Excluir serviço"
-                      onClick={() => setConfirmExcluir({ id: servico.id, nome: servico.nome })}
-                    >
-                      ×
-                    </button>
+                    {podeExcluir && (
+                      <button
+                        type="button"
+                        className="panel-delete-btn"
+                        aria-label={`Excluir serviço ${servico.nome}`}
+                        title="Excluir serviço"
+                        onClick={() => setConfirmExcluir({ id: servico.id, nome: servico.nome })}
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
                 </li>
-              ))}
-            </ul>
+              )}
+            />
           )}
         </div>
       </section>

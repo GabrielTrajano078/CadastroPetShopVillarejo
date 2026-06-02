@@ -7,6 +7,8 @@ import com.petshop.mvp.repository.ServicoRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import com.petshop.mvp.util.SearchUtils;
 
 @Service
 public class ServicoService {
@@ -21,7 +23,10 @@ public class ServicoService {
         return servicoRepository.save(request.toEntity());
     }
 
-    public Page<Servico> listar(Pageable pageable) {
+    public Page<Servico> listar(Pageable pageable, String busca) {
+        if (StringUtils.hasText(busca)) {
+            return servicoRepository.searchAtivos(SearchUtils.escapeRegex(busca), pageable);
+        }
         return servicoRepository.findByAtivoTrue(pageable);
     }
 

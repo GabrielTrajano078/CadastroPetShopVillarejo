@@ -14,6 +14,8 @@ public class Pet extends AuditableDocument {
     private String raca;
     private int idade;
     private String clienteId;
+    private String fotoUrl;
+    private String observacoesClinicas;
 
     public String getId() {
         return id;
@@ -61,5 +63,21 @@ public class Pet extends AuditableDocument {
 
     public void setClienteId(String clienteId) {
         this.clienteId = clienteId;
+    }
+
+    public String getFotoUrl() {
+        return fotoUrl;
+    }
+
+    public void setFotoUrl(String fotoUrl) {
+        this.fotoUrl = fotoUrl;
+    }
+
+    public String getObservacoesClinicas() {
+        return observacoesClinicas;
+    }
+
+    public void setObservacoesClinicas(String observacoesClinicas) {
+        this.observacoesClinicas = observacoesClinicas;
     }
 }
