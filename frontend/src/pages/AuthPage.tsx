@@ -134,8 +134,8 @@ export function AuthPage() {
                 Entrar no painel
               </LoadingButton>
               <p className="auth-hint">
-                Exemplo de acesso: usuário <strong>atendente</strong> e senha <strong>petshop123</strong>, quando
-                liberados para o sistema.
+                Acesso de demonstração (administrador): usuário <strong>admin</strong> e senha{' '}
+                <strong>admin123</strong>.
               </p>
             </form>
           ) : (

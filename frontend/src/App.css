@@ -289,8 +289,9 @@
 
 .content-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
   gap: 20px;
+  align-items: start;
 }
 
 .full-width {
@@ -317,6 +318,11 @@
 
 .panel-card--form {
   padding: 22px 20px 24px;
+  overflow: visible;
+}
+
+.card.panel-card--form {
+  overflow: visible;
 }
 
 .panel-card:not(.panel-card--form) {
@@ -440,6 +446,11 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-label);
+}
+
+.panel-field-label .panel-input {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .panel-main label:not(.panel-field-label) {
@@ -636,6 +647,24 @@ button {
   color: var(--text-body);
 }
 
+.panel-modal--form {
+  width: min(100%, 580px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-modal--form .panel-modal-header {
+  flex-shrink: 0;
+}
+
+.panel-modal--form .panel-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
 .panel-modal-header {
   display: flex;
   align-items: flex-start;
@@ -777,6 +806,8 @@ button {
   font-weight: 600;
   color: var(--text-muted);
   line-height: 1.45;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .panel-data-meta--split {
@@ -1977,8 +2008,11 @@ button {
 }
 
 .panel-content-area {
-  padding: 20px 24px 40px;
+  width: 100%;
   max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
+  box-sizing: border-box;
 }
 
 .panel-header--compact {
@@ -2099,44 +2133,6 @@ button {
 
 .endereco-fields-row:has(> :nth-child(3)) {
   grid-template-columns: 1fr 1fr 80px;
-}
-
-.endereco-autocomplete-wrap {
-  position: relative;
-}
-
-.endereco-sugestoes {
-  position: absolute;
-  z-index: 30;
-  left: 0;
-  right: 0;
-  top: calc(100% + 4px);
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  max-height: 220px;
-  overflow-y: auto;
-  border-radius: 12px;
-  border: 1px solid var(--border-header);
-  background: var(--surface-card-solid);
-  box-shadow: var(--card-shadow-sm);
-}
-
-.endereco-sugestao-btn {
-  width: 100%;
-  border: none;
-  background: transparent;
-  text-align: left;
-  font-family: inherit;
-  font-size: 13px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  color: var(--text-tab);
-  cursor: pointer;
-}
-
-.endereco-sugestao-btn:hover {
-  background: var(--surface-hover);
 }
 
 .panel-hint {

@@ -7,15 +7,27 @@ type ModalProps = {
   lead?: string
   children: ReactNode
   titleId?: string
+  /** Formulários longos (ex.: endereço) — modal mais largo com rolagem no corpo */
+  formLayout?: boolean
 }
 
-export function Modal({ open, onClose, title, lead, children, titleId = 'modal-title' }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  lead,
+  children,
+  titleId = 'modal-title',
+  formLayout = false,
+}: ModalProps) {
   if (!open) return null
+
+  const modalClass = formLayout ? 'panel-modal panel-modal--form' : 'panel-modal'
 
   return (
     <div className="panel-modal-overlay" onClick={onClose} role="presentation">
       <div
-        className="panel-modal"
+        className={modalClass}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -32,7 +44,7 @@ export function Modal({ open, onClose, title, lead, children, titleId = 'modal-t
             ×
           </button>
         </div>
-        {children}
+        {formLayout ? <div className="panel-modal-body">{children}</div> : children}
       </div>
     </div>
   )

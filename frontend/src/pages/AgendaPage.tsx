@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { apiRequest, type PageResponse } from '../api/client'
+import { fetchAgendamentosDoMes, fetchDadosAgendaBase } from '../api/agenda'
+import { apiRequest } from '../api/client'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { EmptyState } from '../components/ui/EmptyState'
 import { IconeEditar } from '../components/ui/IconeEditar'
@@ -87,22 +88,14 @@ export function AgendaPage({ filtroDataInicial, onAbrirFichaPet }: AgendaPagePro
   useEffect(() => {
     let ativo = true
     async function carregar() {
-      try {
-        const [petsPage, servicosPage, pacotesPage] = await Promise.all([
-          apiRequest<PageResponse<Pet>>('/pets?size=200&page=0'),
-          apiRequest<PageResponse<Servico>>('/servicos?size=200&page=0'),
-          apiRequest<PageResponse<Pacote>>('/pacotes?size=200&page=0'),
-        ])
-        if (ativo) {
-          setPets(petsPage.content)
-          setServicos(servicosPage.content)
-          setPacotes(pacotesPage.content)
-        }
-      } catch (requestError) {
-        if (ativo) setErro(requestError instanceof Error ? requestError.message : 'Erro ao carregar agenda.')
-      } finally {
-        if (ativo) setCarregando(false)
-      }
+      const dados = await fetchDadosAgendaBase()
+      if (!ativo) return
+      setPets(dados.pets)
+      setServicos(dados.servicos)
+      setPacotes(dados.pacotes)
+      if (dados.erro) setErro(dados.erro)
+      else setErro('')
+      setCarregando(false)
     }
     void carregar()
     return () => {
@@ -113,20 +106,17 @@ export function AgendaPage({ filtroDataInicial, onAbrirFichaPet }: AgendaPagePro
   useEffect(() => {
     let ativo = true
     async function carregarMes() {
-      try {
-        const lista = await apiRequest<Agendamento[]>(
-          `/agendamentos/mes?ano=${mesBase.getFullYear()}&mes=${mesBase.getMonth() + 1}`,
-        )
-        if (ativo) setAgendamentos(lista)
-      } catch (requestError) {
-        if (ativo) setErro(requestError instanceof Error ? requestError.message : 'Erro ao carregar calendário.')
-      }
+      const lista = await fetchAgendamentosDoMes(
+        mesBase.getFullYear(),
+        mesBase.getMonth() + 1,
+      )
+      if (ativo) setAgendamentos(lista)
     }
     void carregarMes()
     return () => {
       ativo = false
     }
-  }, [mesBase, setErro, version])
+  }, [mesBase, version])
 
   useEffect(() => {
     if (filtroDataInicial) setFiltroData(filtroDataInicial)
@@ -143,15 +133,15 @@ export function AgendaPage({ filtroDataInicial, onAbrirFichaPet }: AgendaPagePro
           `/agendamentos/dia?data=${encodeURIComponent(dataDia)}`,
         )
         if (ativo) setAgendaDia(lista)
-      } catch (requestError) {
-        if (ativo) setErro(requestError instanceof Error ? requestError.message : 'Erro ao carregar dia.')
+      } catch {
+        if (ativo) setAgendaDia([])
       }
     }
     void carregarDia()
     return () => {
       ativo = false
     }
-  }, [verAgendaDia, dataDia, setErro, version])
+  }, [verAgendaDia, dataDia, version])
 
   const diasSemana = useMemo(() => getWeekDays(semanaBase), [semanaBase])
 

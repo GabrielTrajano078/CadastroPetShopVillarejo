@@ -1,11 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import {
-  buscarEnderecoPorCep,
-  buscarSugestoesEndereco,
-  maskCep,
-  type EnderecoForm,
-  type SugestaoEndereco,
-} from '../../utils/cep'
+import { useState } from 'react'
+import { buscarEnderecoPorCep, maskCep, type EnderecoForm } from '../../utils/cep'
 
 type EnderecoFieldsProps = {
   value: EnderecoForm
@@ -16,16 +10,6 @@ type EnderecoFieldsProps = {
 
 export function EnderecoFields({ value, onChange, onErro, disabled }: EnderecoFieldsProps) {
   const [buscandoCep, setBuscandoCep] = useState(false)
-  const [sugestoes, setSugestoes] = useState<SugestaoEndereco[]>([])
-  const [buscandoRuas, setBuscandoRuas] = useState(false)
-  const [listaAberta, setListaAberta] = useState(false)
-  const debounceRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) window.clearTimeout(debounceRef.current)
-    }
-  }, [])
 
   async function aplicarCep(cep: string) {
     const digits = cep.replace(/\D/g, '')
@@ -40,41 +24,6 @@ export function EnderecoFields({ value, onChange, onErro, disabled }: EnderecoFi
     } finally {
       setBuscandoCep(false)
     }
-  }
-
-  function agendarBuscaRuas(termo: string) {
-    if (debounceRef.current) window.clearTimeout(debounceRef.current)
-    if (termo.trim().length < 4) {
-      setSugestoes([])
-      setListaAberta(false)
-      return
-    }
-    debounceRef.current = window.setTimeout(async () => {
-      setBuscandoRuas(true)
-      try {
-        const lista = await buscarSugestoesEndereco(termo)
-        setSugestoes(lista)
-        setListaAberta(lista.length > 0)
-      } catch {
-        setSugestoes([])
-        setListaAberta(false)
-      } finally {
-        setBuscandoRuas(false)
-      }
-    }, 450)
-  }
-
-  function aplicarSugestao(item: SugestaoEndereco) {
-    onChange({
-      ...value,
-      logradouro: item.logradouro,
-      bairro: item.bairro || value.bairro,
-      cidade: item.cidade || value.cidade,
-      uf: item.uf || value.uf,
-      cep: item.cep || value.cep,
-    })
-    setListaAberta(false)
-    setSugestoes([])
   }
 
   return (
@@ -98,44 +47,15 @@ export function EnderecoFields({ value, onChange, onErro, disabled }: EnderecoFi
         {buscandoCep && <span className="panel-hint">Buscando CEP…</span>}
       </label>
 
-      <label className="panel-field-label endereco-autocomplete-wrap">
+      <label className="panel-field-label">
         Logradouro / rua
         <input
           className="panel-input"
           value={value.logradouro}
-          placeholder="Digite o nome da rua"
+          placeholder="Ex.: Rua das Flores"
           disabled={disabled}
-          autoComplete="off"
-          onChange={(e) => {
-            const logradouro = e.target.value
-            onChange({ ...value, logradouro })
-            agendarBuscaRuas(logradouro)
-          }}
-          onFocus={() => {
-            if (sugestoes.length > 0) setListaAberta(true)
-          }}
-          onBlur={() => {
-            window.setTimeout(() => setListaAberta(false), 200)
-          }}
+          onChange={(e) => onChange({ ...value, logradouro: e.target.value })}
         />
-        {buscandoRuas && <span className="panel-hint">Buscando ruas…</span>}
-        {listaAberta && sugestoes.length > 0 && (
-          <ul className="endereco-sugestoes" role="listbox">
-            {sugestoes.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  role="option"
-                  className="endereco-sugestao-btn"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => aplicarSugestao(item)}
-                >
-                  {item.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
       </label>
 
       <div className="endereco-fields-row">

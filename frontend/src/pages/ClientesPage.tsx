@@ -10,7 +10,6 @@ import { Modal } from '../components/ui/Modal'
 import { PaginatedList } from '../components/ui/PaginatedList'
 import { Skeleton } from '../components/ui/Skeleton'
 import { SuccessDialog } from '../components/ui/SuccessDialog'
-import { isAdmin, useAuth } from '../context/AuthContext'
 import { useFlash } from '../context/FlashContext'
 import { useRefresh } from '../context/RefreshContext'
 import { useDebouncedValue, usePagedResource } from '../hooks/usePagedResource'
@@ -33,7 +32,6 @@ import { validateRequired, validateTelefone } from '../utils/validation'
 type ConfirmState = { id: string; nome: string } | null
 
 export function ClientesPage() {
-  const { role } = useAuth()
   const { setMensagem, setErro } = useFlash()
   const { version, refreshAll } = useRefresh()
   const [buscaClientes, setBuscaClientes] = useState('')
@@ -180,8 +178,6 @@ export function ClientesPage() {
     return <Skeleton lines={5} />
   }
 
-  const podeExcluir = isAdmin(role)
-
   return (
     <>
       <section className="content-grid">
@@ -278,17 +274,15 @@ export function ClientesPage() {
                     >
                       <IconeEditar />
                     </button>
-                    {podeExcluir && (
-                      <button
-                        type="button"
-                        className="panel-delete-btn"
-                        aria-label={`Excluir cliente ${cliente.nome}`}
-                        title="Excluir cliente"
-                        onClick={() => setConfirmExcluir({ id: cliente.id, nome: cliente.nome })}
-                      >
-                        ×
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="panel-delete-btn"
+                      aria-label={`Excluir cliente ${cliente.nome}`}
+                      title="Excluir cliente"
+                      onClick={() => setConfirmExcluir({ id: cliente.id, nome: cliente.nome })}
+                    >
+                      ×
+                    </button>
                   </div>
                 </li>
               )}
@@ -303,6 +297,7 @@ export function ClientesPage() {
         title="Editar cliente"
         lead="Altere os dados do tutor e salve as mudanças."
         titleId="modal-editar-cliente-title"
+        formLayout
       >
         <form className="panel-modal-form form-grid" onSubmit={salvarEdicaoCliente}>
           <label className="panel-field-label">

@@ -50,8 +50,15 @@ async function parseErrorMessage(response: Response): Promise<string> {
     return errorMessage
   }
   try {
-    const body = (await response.json()) as { message?: string }
-    if (body?.message) errorMessage = body.message
+    const body = (await response.json()) as { message?: string; error?: string }
+    if (body?.message) {
+      errorMessage = body.message
+    } else if (body?.error) {
+      errorMessage =
+        response.status === 403
+          ? 'Sem permissão para acessar este recurso.'
+          : body.error
+    }
   } catch {
     // ignore parse error
   }
@@ -82,14 +89,16 @@ export async function apiRequest<T>(path: string, options?: RequestInit, retries
 
     if (response.status === 403) {
       const errorMessage = await parseErrorMessage(response)
-      if (
-        !token ||
-        /acesso negado|forbidden|sessão|autentic/i.test(errorMessage)
-      ) {
+      if (!token) {
         onUnauthorized?.()
-        throw new Error('Sessão expirada ou sem permissão. Faça login novamente.')
+        throw new Error('Sessão expirada. Faça login novamente.')
       }
-      throw new Error(errorMessage)
+      // 403 de permissão (ex.: ação só para admin) não deve deslogar o usuário
+      throw new Error(
+        /acesso negado/i.test(errorMessage)
+          ? 'Sem permissão para esta ação.'
+          : errorMessage,
+      )
     }
 
     if (!response.ok) {

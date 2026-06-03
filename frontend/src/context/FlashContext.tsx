@@ -39,10 +39,10 @@ export function FlashProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!mensagem && !erro) return
-    const timer = window.setTimeout(clearFlash, AUTO_DISMISS_MS)
+    if (!mensagem) return
+    const timer = window.setTimeout(() => setMensagemState(''), AUTO_DISMISS_MS)
     return () => window.clearTimeout(timer)
-  }, [mensagem, erro, clearFlash])
+  }, [mensagem])
 
   const value = useMemo(
     () => ({ mensagem, erro, setMensagem, setErro, clearFlash }),

@@ -99,6 +99,7 @@ export function ClienteWizardModal({ open, onClose, onSuccess }: ClienteWizardMo
       title="Cadastro rápido"
       lead={`Passo ${passo} de 2 — cliente e primeiro pet`}
       titleId="modal-wizard-cliente"
+      formLayout
     >
       {erro && <p className="panel-flash panel-flash--error">{erro}</p>}
       {passo === 1 ? (
