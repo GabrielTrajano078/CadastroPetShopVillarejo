@@ -6,6 +6,7 @@ export function usePagedResource<T>(
   pageSize = 10,
   deps: unknown[] = [],
   busca = '',
+  extraParams: Record<string, string> = {},
 ) {
   const [items, setItems] = useState<T[]>([])
   const [page, setPage] = useState(0)
@@ -35,6 +36,9 @@ export function usePagedResource<T>(
         size: String(pageSize),
       })
       if (busca.trim()) params.set('busca', busca.trim())
+      for (const [key, val] of Object.entries(extraParams)) {
+        if (val) params.set(key, val)
+      }
       const data = await apiRequest<PageResponse<T>>(`${path}?${params}`)
       setItems(data.content)
       setTotalPages(Math.max(1, data.totalPages))
@@ -44,7 +48,7 @@ export function usePagedResource<T>(
     } finally {
       setCarregando(false)
     }
-  }, [path, page, pageSize, busca])
+  }, [path, page, pageSize, busca, JSON.stringify(extraParams)])
 
   useEffect(() => {
     void carregar()

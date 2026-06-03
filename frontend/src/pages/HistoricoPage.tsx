@@ -9,14 +9,20 @@ import { formatDateTime, isSameDay, parseAgendamentoDate } from '../utils/dates'
 
 export function HistoricoPage() {
   const { setMensagem, setErro } = useFlash()
-  const { items: pets, carregando: carregandoPets } = usePagedResource<Pet>('/pets', 200, [])
-  const { items: servicos } = usePagedResource<Servico>('/servicos', 200, [])
+  const { items: pets, carregando: carregandoPets, erro: erroPets } = usePagedResource<Pet>(
+    '/pets',
+    200,
+    [],
+  )
+  const { items: servicos, erro: erroServicos } = usePagedResource<Servico>('/servicos', 200, [])
   const [petHistoricoId, setPetHistoricoId] = useState('')
   const [filtroData, setFiltroData] = useState('')
   const [buscarAtivo, setBuscarAtivo] = useState(false)
-  const historicoPath = buscarAtivo && petHistoricoId
-    ? `/pets/${encodeURIComponent(petHistoricoId)}/historico`
-    : ''
+
+  const historicoPath = buscarAtivo && petHistoricoId ? '/atendimentos/historico' : ''
+  const historicoParams: Record<string, string> =
+    buscarAtivo && petHistoricoId ? { petId: petHistoricoId } : {}
+
   const {
     items: historico,
     page,
@@ -24,12 +30,21 @@ export function HistoricoPage() {
     totalPages,
     totalElements,
     carregando: carregandoHistorico,
+    erro: erroHistorico,
     recarregar,
-  } = usePagedResource<Atendimento>(historicoPath, 10, [petHistoricoId, buscarAtivo])
+  } = usePagedResource<Atendimento>(historicoPath, 10, [petHistoricoId, buscarAtivo], '', historicoParams)
 
   useEffect(() => {
-    if (buscarAtivo) void recarregar()
-  }, [buscarAtivo, recarregar])
+    if (erroPets) setErro(erroPets)
+  }, [erroPets, setErro])
+
+  useEffect(() => {
+    if (erroServicos) setErro(erroServicos)
+  }, [erroServicos, setErro])
+
+  useEffect(() => {
+    if (erroHistorico) setErro(erroHistorico)
+  }, [erroHistorico, setErro])
 
   function nomePet(petId: string): string {
     return pets.find((p) => p.id === petId)?.nome ?? petId
@@ -51,7 +66,12 @@ export function HistoricoPage() {
     setErro('')
     setBuscarAtivo(true)
     setPage(0)
-    setMensagem('Histórico carregado.')
+    try {
+      await recarregar()
+      setMensagem('Histórico carregado.')
+    } catch {
+      // erro já tratado pelo hook / flash
+    }
   }
 
   if (carregandoPets && pets.length === 0) {

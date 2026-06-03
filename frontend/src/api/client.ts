@@ -80,6 +80,18 @@ export async function apiRequest<T>(path: string, options?: RequestInit, retries
       throw new Error('Sessão expirada. Faça login novamente.')
     }
 
+    if (response.status === 403) {
+      const errorMessage = await parseErrorMessage(response)
+      if (
+        !token ||
+        /acesso negado|forbidden|sessão|autentic/i.test(errorMessage)
+      ) {
+        onUnauthorized?.()
+        throw new Error('Sessão expirada ou sem permissão. Faça login novamente.')
+      }
+      throw new Error(errorMessage)
+    }
+
     if (!response.ok) {
       const errorMessage = await parseErrorMessage(response)
       throw new Error(errorMessage)

@@ -12,6 +12,7 @@ public class Cliente extends AuditableDocument {
     private String nome;
     private String cpf;
     private String telefone;
+    private String cep;
     private String endereco;
 
     public String getId() {
@@ -44,6 +45,14 @@ public class Cliente extends AuditableDocument {
 
     public void setTelefone(String telefone) {
         this.telefone = telefone;
+    }
+
+    public String getCep() {
+        return cep;
+    }
+
+    public void setCep(String cep) {
+        this.cep = cep;
     }
 
     public String getEndereco() {

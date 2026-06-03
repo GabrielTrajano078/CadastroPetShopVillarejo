@@ -5,6 +5,7 @@ export type Cliente = {
   nome: string
   cpf: string
   telefone: string
+  cep?: string | null
   endereco: string
   quantidadePets?: number
   criadoPor?: string

@@ -9,6 +9,7 @@ public class ClienteResponse {
     private String nome;
     private String cpf;
     private String telefone;
+    private String cep;
     private String endereco;
     private long quantidadePets;
     private LocalDateTime criadoEm;
@@ -26,6 +27,7 @@ public class ClienteResponse {
         response.setNome(cliente.getNome());
         response.setCpf(cliente.getCpf());
         response.setTelefone(cliente.getTelefone());
+        response.setCep(cliente.getCep());
         response.setEndereco(cliente.getEndereco());
         response.setQuantidadePets(quantidadePets);
         response.setCriadoEm(cliente.getCriadoEm());
@@ -65,6 +67,14 @@ public class ClienteResponse {
 
     public void setTelefone(String telefone) {
         this.telefone = telefone;
+    }
+
+    public String getCep() {
+        return cep;
+    }
+
+    public void setCep(String cep) {
+        this.cep = cep;
     }
 
     public String getEndereco() {

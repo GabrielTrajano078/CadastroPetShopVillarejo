@@ -4,7 +4,13 @@ import { apiRequest } from '../../api/client'
 import { LoadingButton } from '../ui/LoadingButton'
 import { Modal } from '../ui/Modal'
 import type { Cliente, Pet } from '../../types/models'
+import {
+  enderecoFormVazio,
+  formatEnderecoCompleto,
+  type EnderecoForm,
+} from '../../utils/cep'
 import { isValidCpf, maskCpf, maskTelefone, unmask } from '../../utils/masks'
+import { EnderecoFields } from './EnderecoFields'
 
 type ClienteWizardModalProps = {
   open: boolean
@@ -16,7 +22,8 @@ export function ClienteWizardModal({ open, onClose, onSuccess }: ClienteWizardMo
   const [passo, setPasso] = useState(1)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
-  const [clienteForm, setClienteForm] = useState({ nome: '', cpf: '', telefone: '', endereco: '' })
+  const [clienteForm, setClienteForm] = useState({ nome: '', cpf: '', telefone: '' })
+  const [enderecoForm, setEnderecoForm] = useState<EnderecoForm>(enderecoFormVazio())
   const [petForm, setPetForm] = useState({
     nome: '',
     especie: 'Cachorro',
@@ -28,7 +35,25 @@ export function ClienteWizardModal({ open, onClose, onSuccess }: ClienteWizardMo
   function fechar() {
     setPasso(1)
     setErro('')
+    setClienteForm({ nome: '', cpf: '', telefone: '' })
+    setEnderecoForm(enderecoFormVazio())
     onClose()
+  }
+
+  function validarPassoCliente(): boolean {
+    if (!clienteForm.nome.trim() || !clienteForm.cpf || !clienteForm.telefone) {
+      setErro('Preencha nome, CPF e telefone.')
+      return false
+    }
+    if (!isValidCpf(clienteForm.cpf)) {
+      setErro('CPF inválido.')
+      return false
+    }
+    if (!enderecoForm.logradouro.trim()) {
+      setErro('Informe o logradouro.')
+      return false
+    }
+    return true
   }
 
   async function finalizar(event: FormEvent) {
@@ -40,13 +65,15 @@ export function ClienteWizardModal({ open, onClose, onSuccess }: ClienteWizardMo
     }
     setSalvando(true)
     try {
+      const cepDigits = unmask(enderecoForm.cep)
       const cliente = await apiRequest<Cliente>('/clientes', {
         method: 'POST',
         body: JSON.stringify({
-          nome: clienteForm.nome,
+          nome: clienteForm.nome.trim(),
           cpf: unmask(clienteForm.cpf),
           telefone: unmask(clienteForm.telefone),
-          endereco: clienteForm.endereco,
+          cep: cepDigits.length === 8 ? cepDigits : undefined,
+          endereco: formatEnderecoCompleto(enderecoForm),
         }),
       })
       const pet = await apiRequest<Pet>('/pets', {
@@ -79,7 +106,8 @@ export function ClienteWizardModal({ open, onClose, onSuccess }: ClienteWizardMo
           className="panel-modal-form form-grid"
           onSubmit={(e) => {
             e.preventDefault()
-            setPasso(2)
+            setErro('')
+            if (validarPassoCliente()) setPasso(2)
           }}
         >
           <label className="panel-field-label">
@@ -111,15 +139,7 @@ export function ClienteWizardModal({ open, onClose, onSuccess }: ClienteWizardMo
               required
             />
           </label>
-          <label className="panel-field-label">
-            Endereço
-            <input
-              className="panel-input"
-              value={clienteForm.endereco}
-              onChange={(e) => setClienteForm({ ...clienteForm, endereco: e.target.value })}
-              required
-            />
-          </label>
+          <EnderecoFields value={enderecoForm} onChange={setEnderecoForm} onErro={setErro} />
           <LoadingButton type="submit" loading={false} loadingLabel="">
             Próximo: cadastrar pet
           </LoadingButton>

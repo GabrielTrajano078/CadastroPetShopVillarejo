@@ -19,6 +19,14 @@ import {
   type Cliente,
   type EdicaoSucessoTipo,
 } from '../types/models'
+import { EnderecoFields } from '../components/cliente/EnderecoFields'
+import {
+  enderecoFormFromCliente,
+  enderecoFormVazio,
+  formatEnderecoCompleto,
+  maskCep,
+  type EnderecoForm,
+} from '../utils/cep'
 import { isValidCpf, maskCpf, maskTelefone, unmask } from '../utils/masks'
 import { validateRequired, validateTelefone } from '../utils/validation'
 
@@ -39,9 +47,11 @@ export function ClientesPage() {
     carregando,
     recarregar,
   } = usePagedResource<Cliente>('/clientes', 10, [version, buscaDebounced], buscaDebounced)
-  const [clienteForm, setClienteForm] = useState({ nome: '', cpf: '', telefone: '', endereco: '' })
+  const [clienteForm, setClienteForm] = useState({ nome: '', cpf: '', telefone: '' })
+  const [enderecoForm, setEnderecoForm] = useState<EnderecoForm>(enderecoFormVazio())
   const [clienteEditandoId, setClienteEditandoId] = useState<string | null>(null)
-  const [clienteEditForm, setClienteEditForm] = useState({ nome: '', cpf: '', telefone: '', endereco: '' })
+  const [clienteEditForm, setClienteEditForm] = useState({ nome: '', cpf: '', telefone: '' })
+  const [enderecoEditForm, setEnderecoEditForm] = useState<EnderecoForm>(enderecoFormVazio())
   const [edicaoSucessoTipo, setEdicaoSucessoTipo] = useState<EdicaoSucessoTipo | null>(null)
   const [confirmExcluir, setConfirmExcluir] = useState<ConfirmState>(null)
   const [salvando, setSalvando] = useState(false)
@@ -52,7 +62,8 @@ export function ClientesPage() {
 
   function fecharModalEdicaoCliente() {
     setClienteEditandoId(null)
-    setClienteEditForm({ nome: '', cpf: '', telefone: '', endereco: '' })
+    setClienteEditForm({ nome: '', cpf: '', telefone: '' })
+    setEnderecoEditForm(enderecoFormVazio())
   }
 
   function iniciarEdicaoCliente(cliente: Cliente) {
@@ -63,33 +74,40 @@ export function ClientesPage() {
       nome: cliente.nome,
       cpf: maskCpf(cliente.cpf),
       telefone: maskTelefone(cliente.telefone),
-      endereco: cliente.endereco,
     })
+    setEnderecoEditForm(enderecoFormFromCliente(cliente.cep, cliente.endereco))
   }
 
-  function payloadCliente(form: typeof clienteForm) {
+  function payloadCliente(dados: typeof clienteForm, endereco: EnderecoForm) {
+    const enderecoCompleto = formatEnderecoCompleto(endereco)
+    const cepDigits = unmask(endereco.cep)
     return {
-      nome: form.nome.trim(),
-      cpf: unmask(form.cpf),
-      telefone: unmask(form.telefone),
-      endereco: form.endereco.trim(),
+      nome: dados.nome.trim(),
+      cpf: unmask(dados.cpf),
+      telefone: unmask(dados.telefone),
+      cep: cepDigits.length === 8 ? cepDigits : undefined,
+      endereco: enderecoCompleto,
     }
   }
 
-  function validarFormulario(form: typeof clienteForm): boolean {
+  function validarFormulario(dados: typeof clienteForm, endereco: EnderecoForm): boolean {
     const required = validateRequired(
-      { nome: form.nome, cpf: form.cpf, telefone: form.telefone, endereco: form.endereco },
-      { nome: 'Nome', cpf: 'CPF', telefone: 'Telefone', endereco: 'Endereço' },
+      { nome: dados.nome, cpf: dados.cpf, telefone: dados.telefone },
+      { nome: 'Nome', cpf: 'CPF', telefone: 'Telefone' },
     )
     if (required) {
       setErro(required)
       return false
     }
-    if (!isValidCpf(form.cpf)) {
+    if (!endereco.logradouro.trim()) {
+      setErro('Informe o logradouro.')
+      return false
+    }
+    if (!isValidCpf(dados.cpf)) {
       setErro('CPF inválido.')
       return false
     }
-    const telErro = validateTelefone(form.telefone)
+    const telErro = validateTelefone(dados.telefone)
     if (telErro) {
       setErro(telErro)
       return false
@@ -100,14 +118,15 @@ export function ClientesPage() {
   async function cadastrarCliente(event: FormEvent) {
     event.preventDefault()
     setErro('')
-    if (!validarFormulario(clienteForm)) return
+    if (!validarFormulario(clienteForm, enderecoForm)) return
     setSalvando(true)
     try {
       await apiRequest<Cliente>('/clientes', {
         method: 'POST',
-        body: JSON.stringify(payloadCliente(clienteForm)),
+        body: JSON.stringify(payloadCliente(clienteForm, enderecoForm)),
       })
-      setClienteForm({ nome: '', cpf: '', telefone: '', endereco: '' })
+      setClienteForm({ nome: '', cpf: '', telefone: '' })
+      setEnderecoForm(enderecoFormVazio())
       setMensagem('Cliente cadastrado com sucesso.')
       refreshAll()
       void recarregar()
@@ -122,12 +141,12 @@ export function ClientesPage() {
     event.preventDefault()
     if (!clienteEditandoId) return
     setErro('')
-    if (!validarFormulario(clienteEditForm)) return
+    if (!validarFormulario(clienteEditForm, enderecoEditForm)) return
     setSalvando(true)
     try {
       await apiRequest<Cliente>(`/clientes/${encodeURIComponent(clienteEditandoId)}`, {
         method: 'PUT',
-        body: JSON.stringify(payloadCliente(clienteEditForm)),
+        body: JSON.stringify(payloadCliente(clienteEditForm, enderecoEditForm)),
       })
       fecharModalEdicaoCliente()
       setEdicaoSucessoTipo('cliente')
@@ -200,15 +219,7 @@ export function ClientesPage() {
               required
             />
           </label>
-          <label className="panel-field-label">
-            Endereço
-            <input
-              className="panel-input"
-              value={clienteForm.endereco}
-              onChange={(event) => setClienteForm({ ...clienteForm, endereco: event.target.value })}
-              required
-            />
-          </label>
+          <EnderecoFields value={enderecoForm} onChange={setEnderecoForm} onErro={setErro} />
           <LoadingButton loading={salvando} loadingLabel="Salvando…">
             Cadastrar cliente
           </LoadingButton>
@@ -253,7 +264,8 @@ export function ClientesPage() {
                       </span>
                     </div>
                     <div className="panel-data-meta">
-                      {maskTelefone(cliente.telefone)} · {cliente.endereco}
+                      {maskTelefone(cliente.telefone)}
+                      {cliente.cep ? ` · CEP ${maskCep(cliente.cep)}` : ''} · {cliente.endereco}
                     </div>
                   </div>
                   <div className="panel-row-actions">
@@ -325,17 +337,11 @@ export function ClientesPage() {
               required
             />
           </label>
-          <label className="panel-field-label">
-            Endereço
-            <input
-              className="panel-input"
-              value={clienteEditForm.endereco}
-              onChange={(event) =>
-                setClienteEditForm({ ...clienteEditForm, endereco: event.target.value })
-              }
-              required
-            />
-          </label>
+          <EnderecoFields
+            value={enderecoEditForm}
+            onChange={setEnderecoEditForm}
+            onErro={setErro}
+          />
           <div className="panel-form-actions">
             <LoadingButton loading={salvando} loadingLabel="Salvando…">
               Salvar alterações

@@ -1,10 +1,13 @@
 package com.petshop.mvp.controller;
 
 import com.petshop.mvp.dto.PageResponse;
+import com.petshop.mvp.dto.atendimento.AtendimentoResponse;
 import com.petshop.mvp.dto.pet.PetFichaResponse;
 import com.petshop.mvp.dto.pet.PetRequest;
 import com.petshop.mvp.dto.pet.PetResponse;
+import com.petshop.mvp.service.AtendimentoService;
 import com.petshop.mvp.service.PetService;
+import org.springframework.data.domain.Sort;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -26,9 +29,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class PetController {
 
     private final PetService petService;
+    private final AtendimentoService atendimentoService;
 
-    public PetController(PetService petService) {
+    public PetController(PetService petService, AtendimentoService atendimentoService) {
         this.petService = petService;
+        this.atendimentoService = atendimentoService;
     }
 
     @PostMapping
@@ -53,6 +58,16 @@ public class PetController {
     @GetMapping("/{id}/ficha")
     public PetFichaResponse ficha(@PathVariable String id) {
         return petService.buscarFicha(id);
+    }
+
+    @GetMapping("/{petId}/historico")
+    public PageResponse<AtendimentoResponse> historico(
+        @PathVariable String petId,
+        @PageableDefault(size = 20, sort = "realizadoEm", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return PageResponse.from(
+            atendimentoService.consultarHistoricoPet(petId, pageable).map(AtendimentoResponse::from)
+        );
     }
 
     @PutMapping("/{id}")

@@ -14,6 +14,8 @@ public class ClienteRequest {
     @NotBlank(message = "Telefone e obrigatorio")
     private String telefone;
 
+    private String cep;
+
     @NotBlank(message = "Endereco e obrigatorio")
     private String endereco;
 
@@ -41,6 +43,14 @@ public class ClienteRequest {
         this.telefone = telefone;
     }
 
+    public String getCep() {
+        return cep;
+    }
+
+    public void setCep(String cep) {
+        this.cep = cep;
+    }
+
     public String getEndereco() {
         return endereco;
     }
@@ -54,6 +64,7 @@ public class ClienteRequest {
         cliente.setNome(nome);
         cliente.setCpf(cpf);
         cliente.setTelefone(telefone);
+        cliente.setCep(cep);
         cliente.setEndereco(endereco);
         return cliente;
     }

@@ -48,6 +48,7 @@ public class ClienteService {
         });
         Cliente cliente = request.toEntity();
         cliente.setCpf(cpfNormalizado);
+        cliente.setCep(normalizarCep(request.getCep()));
         return clienteRepository.save(cliente);
     }
 
@@ -81,6 +82,7 @@ public class ClienteService {
         existente.setNome(request.getNome());
         existente.setCpf(cpfNormalizado);
         existente.setTelefone(request.getTelefone());
+        existente.setCep(normalizarCep(request.getCep()));
         existente.setEndereco(request.getEndereco());
         return clienteRepository.save(existente);
     }
@@ -107,5 +109,16 @@ public class ClienteService {
         if (!TelefoneValidator.isValid(telefone)) {
             throw new BusinessException("Telefone invalido");
         }
+    }
+
+    private String normalizarCep(String cep) {
+        if (cep == null || cep.isBlank()) {
+            return null;
+        }
+        String digits = cep.replaceAll("\\D", "");
+        if (digits.length() != 8) {
+            throw new BusinessException("CEP invalido");
+        }
+        return digits;
     }
 }
